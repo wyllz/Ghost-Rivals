@@ -10,11 +10,12 @@ const rivalWord = (l) => (l === "3+" ? "3 or more rivals" : `${l} rival${l === "
 const fmt1 = d3.format(".1f");
 const pts1 = (v) => (v < 0 ? `+${fmt1(-v)}` : fmt1(v));
 
-function rateFrame(svg, { labels, w, h, domain, xTitle, mr, T, dist }) {
+// counts (optional): how many restaurants are in each group, written under its x label.
+function rateFrame(svg, { labels, w, h, domain, xTitle, mr, T, dist, counts = null }) {
   svg.selectAll("*").remove();
   svg.attr("viewBox", [0, 0, w, h]).attr("width", w).attr("height", h);
   const narrow = w < 560, tiny = w < 420;
-  const m = { t: 34, r: mr, b: 54, l: tiny ? 38 : 46 };
+  const m = { t: 34, r: mr, b: counts ? 72 : 54, l: tiny ? 38 : 46 };
   const x = d3.scalePoint(labels, [m.l, w - m.r]).padding(0.35);
   const y = d3.scaleLinear(domain, [h - m.b, m.t]);
   const xs = labels.map((l) => x(l));
@@ -30,9 +31,12 @@ function rateFrame(svg, { labels, w, h, domain, xTitle, mr, T, dist }) {
     .attr("text-anchor", "middle").text(xTitle);
   const len = xt.node().getComputedTextLength();               // keep a long title inside the chart on small screens
   if (len) xt.attr("x", Math.max(len / 2 + 2, Math.min(w - len / 2 - 2, (m.l + w - m.r) / 2)));
-  svg.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Share still open in 2022");
+  if (counts) svg.append("g").attr("class", "axis-n").selectAll("text").data(counts).join("text")
+    .attr("x", (d, i) => xs[i]).attr("y", h - m.b + 34).attr("text-anchor", "middle")
+    .text((d) => (narrow ? comma(d) : `n = ${comma(d)}`));
+  const yt = svg.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Share still open in 2022");
   const line = d3.line().defined((d) => d != null).x((d, i) => xs[i]).y((d) => y(d));
-  return { m, x, y, xs, line, narrow, w, h, labels, domain, T, dist };
+  return { m, x, y, xs, line, narrow, w, h, labels, domain, T, dist, xt: xt.node(), yt: yt.node() };
 }
 
 // One data series: 95% interval ticks, a 2.5px line, ringed dots, and big invisible hover targets.
@@ -114,6 +118,7 @@ function GuessPlaza(rivals) {
   const svg = d3.select(box).append("svg").attr("role", "img")
     .attr("aria-label", "Draw your guess of restaurant survival as the number of nearby rivals grows");
   const revealBtn = root.querySelector(".reveal"), resetBtn = root.querySelector(".reset");
+  const howBtn = root.querySelector(".how"), howKey = root.querySelector(".how-key");
   const readout = d3.select(root.querySelector(".readout"));
   const S = rivals.all["200"].naive, labels = rivals.bins, n = labels.length;
   const naive = S.bins.map((d) => d.rate);
@@ -122,18 +127,20 @@ function GuessPlaza(rivals) {
   const guess = new Array(n).fill(null);
   guess[0] = naive[0];
   root.querySelector(".first-pt").textContent = pct(naive[0]);
-  let revealed = false, touched = false, F, layers;
+  let revealed = false, touched = false, how = false, howHTML = "", F, layers;
   const guessDrop = () => Math.round(100 * (guess[0] - d3.sum(guess.slice(1), (v, i) => v * weights[i]) / d3.sum(weights)));
 
   function render(animate = false) {
     const T = themeOf(box);
-    const { w, h } = chartSize(box, { aspect: 0.5, min: 300, max: 430 });
+    const { w, h: h0, fs } = chartSize(box, { aspect: 0.5, min: 300, max: 430 });
+    const h = fs && how ? Math.max(300, h0 - 210) : h0;          // in full screen, leave room for the guide's key
     const wide = w >= 560;
     F = rateFrame(svg, { labels, w, h, domain: DOMAIN,
       xTitle: w < 420 ? "Same-cuisine rivals listed within 200 m" : "Same-cuisine restaurants listed within 200 m",
-      mr: wide ? 220 : 92, T, dist: "200 m" });
+      mr: wide ? 220 : 92, T, dist: "200 m", counts: S.bins.map((d) => d.n) });
+    if (revealed) markListed();
     const g = svg.append("g");
-    layers = { hint: g.append("g"), truth: g.append("g"), guess: g.append("g"), labels: g.append("g") };
+    layers = { hint: g.append("g"), truth: g.append("g"), guess: g.append("g"), labels: g.append("g"), how: g.append("g") };
     if (!revealed) layers.labels.append("text").attr("class", "halo").attr("x", F.xs[0] + 10).attr("y", F.y(naive[0]) + 22)
       .attr("font-size", 12.5).attr("fill", T.ink2).text(`${pct(naive[0])} with no rival`);
     if (!touched) drawHint();
@@ -185,6 +192,68 @@ function GuessPlaza(rivals) {
     const done = guess.every((v) => v != null);
     revealBtn.disabled = !done || revealed;
     if (!revealed) readout.html(done ? "Happy with it? Hit <b>Show me the data</b>." : "");
+    drawHow();
+  }
+
+  // After the reveal, a highlighter stroke on the word the story turns on: these rivals are only *listed* nearby.
+  function markListed() {
+    const t = F.xt, i = t.textContent.indexOf("listed"), len = t.getComputedTextLength();
+    if (i < 0 || !len) return;
+    const bb = t.getBBox(), x0 = bb.x + t.getSubStringLength(0, i);
+    svg.insert("rect", () => t).attr("class", "listed-mark").attr("x", x0 - 2).attr("y", bb.y + bb.height * 0.42)
+      .attr("width", t.getSubStringLength(i, 6) + 4).attr("height", bb.height * 0.6).attr("rx", 2);
+  }
+
+  // "How to read this": numbered green-marker badges on the chart, keyed underneath as marks and channels.
+  function drawHow() {
+    const L = layers.how;
+    L.selectAll("*").remove();
+    if (!how) { howKey.hidden = true; return; }
+    const items = [];
+    const add = (group, at, html) => {
+      if (!at) return;
+      const k = items.length + 1;
+      items.push({ group, k, html });
+      const x = Math.max(11, Math.min(F.w - 11, at[0])), y = Math.max(11, Math.min(F.h - 11, at[1]));
+      const b = L.append("g").attr("class", "how-badge").attr("transform", `translate(${x},${y})`);
+      b.append("circle").attr("r", 10).attr("stroke", F.T.surface).attr("stroke-width", 2);
+      b.append("text").attr("text-anchor", "middle").attr("dy", "0.35em").text(k);
+    };
+    const yAt = (v) => F.y(Math.max(DOMAIN[0], Math.min(DOMAIN[1], v)));
+    const box = (node) => { const b = node && node.getBBox(); return b && b.width ? b : null; };
+    const mid = (vals) => {                                       // just under the first drawn segment of a line
+      for (let i = 1; i < n; i++) if (vals[i] != null && vals[i - 1] != null) return [(F.xs[i] + F.xs[i - 1]) / 2, yAt((vals[i] + vals[i - 1]) / 2) + 17];
+      return null;
+    };
+
+    // Marks: what is drawn
+    if (revealed) {
+      add("Marks", [F.xs[1] + 14, yAt(naive[1]) - 15], "<b>Dot</b>: one group of restaurants. Its size (<i>n</i>) is under its label.");
+      add("Marks", mid(naive), "<b>Lines</b>: join the groups in order. Solid is the data, dotted is your guess.");
+      const d = S.bins[2];
+      add("Marks", [F.xs[2] + 13, yAt(d.rate - ci95(d))], "<b>Faint bars</b>: 95% intervals. Smaller groups get longer bars.");
+      if (!F.narrow) add("Marks", [F.xs[n - 1] + 112, yAt(S.none.rate) - 16], "<b>Bracket</b>: the gap between no rival and any rival.");
+    } else {
+      add("Marks", [F.xs[0], yAt(naive[0]) - 18], "<b>Dot</b>: the no-rival group, given to you. Its size (<i>n</i>) is under its label.");
+      add("Marks", mid(guess), "<b>Dotted line</b>: your guess for the other groups.");
+    }
+    // Channels: how each value is shown
+    const xb = box(F.xt), yb = box(F.yt);
+    if (xb) add("Channels", [xb.x > 32 ? xb.x - 15 : xb.x + xb.width + 15, xb.y + xb.height / 2],
+      "<b>x position</b>: same-cuisine restaurants listed within 200 m, in order: 0, 1, 2, 3+.");
+    if (yb) add("Channels", [yb.x + yb.width + 15, yb.y + yb.height / 2],
+      "<b>y position</b>: share still open in 2022. The axis starts at 40%, not 0.");
+    if (revealed) {
+      const eb = box(layers.labels.select(".end").node());
+      add("Channels", eb && [eb.x + 7, eb.y + eb.height + 12], `<b>Color</b>: <i class="sw" style="border-color:${C.orange}"></i> orange is
+        every listing counted, <i class="sw dot"></i> black is your guess.`);
+    }
+
+    const title = { Marks: "Marks · what's drawn", Channels: "Channels · what each one shows" };
+    const html = d3.groups(items, (d) => d.group).map(([gname, list]) => `<div><h4>${title[gname]}</h4><ol>${list
+      .map((d) => `<li><span class="how-n">${d.k}</span><span>${d.html}</span></li>`).join("")}</ol></div>`).join("");
+    if (html !== howHTML) { howKey.innerHTML = howHTML = html; }
+    howKey.hidden = false;
   }
 
   let drawing = false, last = null;
@@ -208,7 +277,8 @@ function GuessPlaza(rivals) {
     const verdict = Math.abs(yours - real) < 4 ? "Sharp instinct." : yours < real ? "Worse than you feared." : "Not as bad as you feared.";
     readout.html(`You drew rivals costing about <b>${yours} points</b> of survival. In the raw count, restaurants with any
       rival within 200 m survived <b>${real} points</b> less often: ${pct(S.none.rate)} vs. ${pct(S.any.rate)}. ${verdict}
-      <span class="soft">So far the common wisdom holds: rivals look deadly. Keep walking.</span>`);
+      <span class="soft">So far the common wisdom holds: rivals look deadly. But hold on to one word from the x-axis:
+      <mark>listed</mark>. Keep walking.</span>`);
     Story.guess = guess.slice();
     Story.guessDrop = yours;
     Story.revealed = true;
@@ -221,6 +291,12 @@ function GuessPlaza(rivals) {
     render();
     Story.guess = Story.guessDrop = null; Story.revealed = false;
     Story.emit("guess");
+  });
+
+  howBtn.addEventListener("click", () => {
+    how = !how;
+    howBtn.setAttribute("aria-pressed", String(how));
+    render();
   });
 
   render();
