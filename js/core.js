@@ -1,7 +1,7 @@
 // Shared tokens, helpers, the reader's story state, and full-screen handling.
 const C = {
-  ink: "#0b0b0b", ink2: "#52514e", muted: "#6f6c66", grid: "#e1e0d9", axis: "#c3c2b7",
-  surface: "#fcfcfb", blue: "#2a78d6", orange: "#eb6834", blueSoft: "#cde2fb", orangeSoft: "#fbe3d8",
+  ink: "#0b0b0b", ink2: "#52514e", muted: "#6f6c66", grid: "#e8e1d2", axis: "#b9ae98",
+  surface: "#fffdf8", blue: "#2a78d6", orange: "#eb6834", blueSoft: "#cde2fb", orangeSoft: "#fbe3d8",
   stone: "#e9e3d4", stoneEdge: "#d6cdb7", shirt: "#3d3a36", skin: "#f3d2b3",
 };
 const DATA_DIR = "data/";
@@ -12,6 +12,15 @@ const yr = (v) => Math.floor(v);
 const pct = d3.format(".0%");
 const comma = d3.format(",");
 const ptsOf = (a, b) => Math.round((a - b) * 100);         // drop from a to b, in percentage points
+// mulberry32: a small, repeatable random generator (the walk's scenery and the town's paper buildings)
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 // Cuisines the reader can pick. walk.json has rival numbers and enough real storefronts for each one.
 const CUISINES = [

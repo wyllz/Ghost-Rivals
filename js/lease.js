@@ -60,7 +60,20 @@ function LeasePlaza(lease) {
     // every timeline in the game gets the same number of rows, so the plaza stays one size
     slots = Math.max(3, d3.max(rounds, (q) => d3.max(q.opts, (r) => r.past.length)) + 1);
     idx = 0; results = [];
+    reserve();
+  }
+
+  // Every pair is laid out once up front (all in the same frame, so it never shows) and the plaza keeps the height of
+  // the tallest: moving on to a taller pair then never makes the plaza grow, which would re-plan the walk's scenery
+  // below it while the reader is looking at it.
+  function reserve() {
+    const keep = idx;
+    body.style.minHeight = "";
+    let max = 0;
+    for (idx = 0; idx < rounds.length; idx++) { renderRound(); max = Math.max(max, body.offsetHeight); }
+    idx = keep;
     renderRound();
+    body.style.minHeight = `${max}px`;
   }
 
   function renderPips() {
@@ -218,8 +231,9 @@ function LeasePlaza(lease) {
     Story.lease = { score, total: played.length, safer };
     Story.emit("lease");
     renderPips();
-    const roundH = body.offsetHeight;
+    const bodyH = () => body.getBoundingClientRect().height, roundH = bodyH();
     body.innerHTML = "";
+    body.style.minHeight = "";                                   // the scorecard sizes its chart to fill roundH itself
     const sheet = d3.select(body).append("div").attr("class", "sheet");
     sheet.append("h3").text(`${score} of your ${played.length} picks are still open.`);
     sheet.append("p").attr("class", "sub").html(`You picked the address with fewer failed restaurants in <b>${safer} of
@@ -232,12 +246,13 @@ function LeasePlaza(lease) {
       failure is a much bigger drop than a real rival nearby (${pct(Story.real.none)} → ${pct(Story.real.any)}).`);
     sheet.append("div").attr("class", "controls").append("button").attr("class", "btn secondary").text("Play again")
       .on("click", () => { newGame(); Walk.refit(root); });
-    const room = roundH - body.offsetHeight;                     // fill the room the rounds took, within limits
+    let room = roundH - bodyH(), usedH = 0;                      // fill the room the rounds took, within limits
 
     function drawFinale(animate) {
       const T = themeOf(chartBox);
       const size = chartSize(chartBox, { aspect: 0.4, min: 240, max: 340 });
-      const { w } = size, h = size.fs ? size.h : Math.round(Math.max(240, Math.min(340, room)));
+      const { w } = size, h = size.fs ? size.h : Math.floor(Math.max(200, Math.min(340, room)));   // fills the pairs' room: the plaza keeps its height
+      usedH = h;
       const m = { t: 30, r: 16, b: 40, l: 50 };
       const svg = d3.select(chartBox).selectAll("svg").data([0]).join("svg");
       svg.selectAll("*").remove();
@@ -290,11 +305,17 @@ function LeasePlaza(lease) {
         if (animate) house.transition().delay(Tm(2000)).duration(Tm(400)).attr("opacity", 1);
       }
     }
+    drawFinale(false);                                           // measure once: the chart box adds a few px of its own,
+    if (bodyH() > roundH) room = usedH - (bodyH() - roundH);     // so the scorecard lands on the rounds' height exactly
     drawFinale(true);
     redraw = () => drawFinale(false);
   }
 
   Story.on("cuisine", () => { if (!results || results.length === 0) { newGame(); Walk.refit(root); } });
   newGame();
-  onWidthChange(body, () => redraw());
+  // text reflows at a new width: lay the pairs out again if the current one hasn't been answered yet
+  onWidthChange(body, () => {
+    if (idx < rounds.length && !body.querySelector(".answered")) reserve();
+    else { body.style.minHeight = ""; redraw(); }
+  });
 }

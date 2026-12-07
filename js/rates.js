@@ -460,24 +460,32 @@ function BustPlaza(rivals) {
     toggle.className = busted ? "btn secondary toggle" : "btn orange toggle";
     distOut.textContent = distLabel(R());
     slider.setAttribute("aria-valuetext", distLabel(R()));
-    const S = cur(), nv = S.naive, mt = S.matched, d = distLabel(R()), w = who();
-    const active = busted ? mt : nv;
-    let html;
-    if (active.any.n < MIN_ANY) {
-      html = `Only ${active.any.n} ${w} had a rival ${busted ? "open " : ""}within ${d}. That's too few to measure. Try a wider distance.`;
-    } else if (!busted) {
-      html = `Counting every listing within ${d}, <b>${pct(nv.any.rate)}</b> of ${w} with any rival were still open, vs.
-        <b>${pct(nv.none.rate)}</b> with none. Now press <b>Remove the ghosts</b>.`;
-    } else {
+    const S = cur(), d = distLabel(R()), w = who();
+    const textFor = (b, i) => {
+      const S = data()[String(RADII[i])], nv = S.naive, mt = S.matched, d = distLabel(RADII[i]);
+      const active = b ? mt : nv;
+      if (active.any.n < MIN_ANY) {
+        return `Only ${active.any.n} ${w} had a rival ${b ? "open " : ""}within ${d}. That's too few to measure. Try a wider distance.`;
+      } else if (!b) {
+        return `Counting every listing within ${d}, <b>${pct(nv.any.rate)}</b> of ${w} with any rival were still open, vs.
+          <b>${pct(nv.none.rate)}</b> with none. Now press <b>Remove the ghosts</b>.`;
+      }
       const ghosts = S.ghostShare != null ? `${Math.round(S.ghostShare * 100)}% of the "rivals" in the raw count were ghosts. ` : "";
       const zero = mt.drop.lo <= 0 ? " Those are close enough that there may be no difference at all." : "";
       const hint = scope === "all" ? "Slide the distance: closer rivals look worse, but the gap shrinks at every distance once the ghosts are gone."
         : "One cuisine means fewer restaurants and wider intervals, so don't read much into small differences.";
-      html = `${ghosts}Counting only rivals open on Jan 1, 2016, <b>${pct(mt.any.rate)}</b> of ${w} with a rival were still
+      return `${ghosts}Counting only rivals open on Jan 1, 2016, <b>${pct(mt.any.rate)}</b> of ${w} with a rival were still
         open, vs. <b>${pct(mt.none.rate)}</b> with none <span class="soft">(with ghosts: ${pct(nv.any.rate)} vs.
         ${pct(nv.none.rate)})</span>.${zero} <span class="soft">${hint}</span>`;
-    }
-    readout.html(html);
+    };
+    // The other state's text, and the longest text any distance can give, are laid out too, hidden in the same spot
+    // (walk.css .readout.twin), so pressing the toggle or moving the slider doesn't change the plaza's height (the walk
+    // below it would have to be redrawn). The visible text is unchanged.
+    const plain = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").length;
+    const longest = d3.greatest(RADII.flatMap((_, i) => [textFor(false, i), textFor(true, i)]), plain);
+    const hidden = (h) => `<span class="ro-alt" aria-hidden="true">${h}</span>`;
+    readout.classed("twin", true)
+      .html(`<span class="ro-now">${textFor(busted, ri)}</span>${hidden(textFor(!busted, ri))}${hidden(longest)}`);
     const og = S.onlyGhosts;
     how.innerHTML = `<p><b>Who.</b> The ${comma(rivals.n)} independent restaurants (fewer than 5 locations in the data) that were
       open on Jan 1, 2016, judging by their first and last Yelp reviews. Both lines use these same restaurants.</p>

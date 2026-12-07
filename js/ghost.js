@@ -34,9 +34,9 @@ function GhostPlaza() {
     const T = (ms) => (animate ? dur(ms) : 0);
 
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${rowY(2) + 26})`)
-      .call(d3.axisBottom(x).ticks(narrow ? 5 : 8).tickFormat(d3.format("d")).tickSize(0).tickPadding(6))
+      .call(d3.axisBottom(x).ticks(Math.min(narrow ? 5 : 8, Math.max(2, Math.floor((w - gl - gr) / 40)))).tickFormat(d3.format("d")).tickSize(0).tickPadding(6))
       .call((g) => g.select(".domain").remove());
-    svg.append("text").attr("x", gl).attr("y", 14).attr("font-size", 12).attr("fill", C.ink2)
+    svg.append("text").attr("x", narrow ? 0 : gl).attr("y", 14).attr("font-size", 12).attr("fill", C.ink2)   // phones: full width, so it isn't cut off
       .text("One storefront, three Vietnamese restaurants");
 
     // step 3: highlight the years Pho King was open
