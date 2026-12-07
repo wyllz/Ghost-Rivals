@@ -14,13 +14,16 @@
 <!-- The sky behind everything. The sun crosses it and sets by the ghost street (dusk); the moon crosses it and sets
      once the ghosts are gone (dawn); a new sun climbs to noon by the chef's shop (day). -->
 <div id="sky" data-phase="day" aria-hidden="true">
-  <div class="day"></div>
-  <div class="dusk"><i class="stars"></i></div>
-  <div class="dawn"></div>
+  <div class="day"><div class="drift"><i class="cloud c1"></i><i class="cloud k2 c2"></i><i class="cloud k2 c3"></i><i class="cloud c4"></i></div></div>
+  <div class="dusk"><i class="stars"></i><i class="stars s2"></i><div class="drift"><i class="cloud n c2"></i><i class="cloud n c4"></i></div></div>
+  <div class="dawn"><div class="drift"><i class="cloud c1"></i><i class="cloud k2 c3"></i><i class="cloud k2 c4"></i></div></div>
   <i class="sun"></i><i class="moon"></i>
+  <i class="hills h-day"></i><i class="hills h-night"></i><i class="hills h-dawn"></i>
 </div>
 <div id="world">
   <svg id="path-layer" aria-hidden="true"></svg>
+  <!-- repaints every frame: the walked band and the chef (kept off the static paper scenery's layer) -->
+  <svg id="walk-layer" aria-hidden="true"></svg>
   <div id="bubble" aria-hidden="true"><span></span></div>
 
   <div class="content">
@@ -207,6 +210,7 @@
 <script src="js/lease.js"></script>
 <script src="js/street.js"></script>
 <script src="js/end.js"></script>
+<script src="js/town.js"></script>
 <script src="js/walk.js"></script>
 <script src="js/main.js"></script>
 </body>

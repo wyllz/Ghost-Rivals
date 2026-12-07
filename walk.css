@@ -1,22 +1,36 @@
 /* Walking-path page. Colors: blue = open / survived, orange = closed / ghost. Nothing else in the
-   page uses those two hues, so the walker, path and scenery stay neutral. */
+   page uses those two hues, so the walker, path and scenery stay neutral.
+   Art direction "Paper diorama": everything outside the charts is layered cut paper. Cards are clean paper with
+   stacked paper shadows; the backdrop and kraft props carry a baked (static, tiled) paper grain. */
 :root {
-  --page: #ffffff;
-  --surface: #989898;
-  --surface-2: #ffffff;
-  --ink: #0b0b0b;
-  --ink2: #52514e;
-  --muted: #6f6c66;
-  --grid: #6c5f00;
-  --axis: #c3c2b7;
+  --page: #efe6d2;          /* warm backdrop paper */
+  --surface: #fffdf8;       /* card paper: chips, buttons, chart surfaces */
+  --surface-2: #f6f0e3;
+  --ink: #1a1815;
+  --ink2: #4f4a42;
+  --muted: #625b50;
+  --grid: #e8e1d2;
+  --axis: #b9ae98;
   --blue: #2a78d6;
   --blue-soft: #cde2fb;
   --orange: #eb6834;
   --orange-soft: #fbe3d8;
-  --ring: rgba(11, 11, 11, 0.10);
-  --stone: #e9e3d4;
-  --stone-edge: #d6cdb7;
+  --ring: rgba(58, 44, 30, 0.14);
+  --stone: #f8f1e3;
+  --stone-edge: #d9ccb0;
+  --kraft: #ecdfc3;         /* paper tags, kraft props */
+  --kraft-edge: #d9ccb0;
+  --kraft-deep: #b9a88a;
+  --tape: rgba(240, 231, 203, .82);
   --lane: clamp(260px, 30%, 400px);
+  /* stacked paper: a hairline edge, the sheet's thickness, a second sheet peeking out, a soft cast shadow */
+  --paper-shadow: 0 1px 0 rgba(58, 44, 30, .16), 2px 3px 0 rgba(58, 44, 30, .07),
+    7px 8px 0 -3px #e6dbc3, 7px 9px 0 -2px rgba(58, 44, 30, .12), 0 22px 36px -16px rgba(43, 32, 50, .38);
+  --paper-shadow-here: 0 1px 0 rgba(58, 44, 30, .16), 2px 3px 0 rgba(58, 44, 30, .07),
+    7px 8px 0 -3px #e6dbc3, 7px 9px 0 -2px rgba(58, 44, 30, .12), 0 28px 46px -14px rgba(43, 32, 50, .5);
+  /* baked paper grain: a small static noise tile (rasterized once, never a live filter on the scenery) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .30 0 0 0 0 .23 0 0 0 0 .15 .62 0 0 0 -.26'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  --fibers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .06' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .99 0 0 0 0 .95 0 0 .5 0 -.22'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; }
@@ -35,21 +49,111 @@ body.fs-open { overflow: hidden; }
 
 /* ---------- world, path, walker ---------- */
 #world { position: relative; }
-#path-layer { position: absolute; left: 0; top: 0; width: 100%; z-index: 0; overflow: visible; pointer-events: none; }
-#path-layer .tree, #path-layer .pad { pointer-events: none; }
+#path-layer, #walk-layer { position: absolute; left: 0; top: 0; width: 100%; z-index: 0; overflow: visible; pointer-events: none; }
+#walk-layer { will-change: transform; }        /* the chef and the walked band repaint every frame: keep them off the scenery's layer */
+#path-layer .tree { pointer-events: none; }
+
+/* ---------- paper scenery: walk.js cuts the shapes, the colors live here so night can recolor the paper ---------- */
+@property --g1 { syntax: "<color>"; inherits: true; initial-value: #3e5f3d; }
+@property --g2 { syntax: "<color>"; inherits: true; initial-value: #4f6f45; }
+@property --g3 { syntax: "<color>"; inherits: true; initial-value: #607f50; }
+@property --g4 { syntax: "<color>"; inherits: true; initial-value: #72905e; }
+@property --g5 { syntax: "<color>"; inherits: true; initial-value: #87a26e; }
+@property --g6 { syntax: "<color>"; inherits: true; initial-value: #9cb482; }
+@property --g7 { syntax: "<color>"; inherits: true; initial-value: #b3c599; }
+@property --m0 { syntax: "<color>"; inherits: true; initial-value: #dcdcbf; }
+@property --m1 { syntax: "<color>"; inherits: true; initial-value: #c5cda4; }
+@property --m2 { syntax: "<color>"; inherits: true; initial-value: #d3d6b4; }
+@property --tk { syntax: "<color>"; inherits: true; initial-value: #7d6a58; }
+@property --sh { syntax: "<color>"; inherits: true; initial-value: rgba(43, 32, 50, .17); }
+@property --card { syntax: "<color>"; inherits: true; initial-value: #fffdf6; }
+/* the cobbled footpath (Storybook's cobbles in paper colours: card-paper stones, a deeper mortar and cut edge) */
+@property --pv-sh { syntax: "<color>"; inherits: true; initial-value: rgba(43, 32, 50, .14); }
+@property --pv-edge { syntax: "<color>"; inherits: true; initial-value: #ab9a7c; }
+@property --pv-hi { syntax: "<color>"; inherits: true; initial-value: #fffdf6; }
+@property --pv-mortar { syntax: "<color>"; inherits: true; initial-value: #d3c3a3; }
+@property --pv-stone { syntax: "<color>"; inherits: true; initial-value: #f8f1e3; }
+@property --pv-stone2 { syntax: "<color>"; inherits: true; initial-value: #ece0c6; }
+@property --pv-stone3 { syntax: "<color>"; inherits: true; initial-value: #fffaf0; }
+@property --pv-wear { syntax: "<color>"; inherits: true; initial-value: rgba(120, 98, 66, .24); }
+/* the town (js/town.js): one registered percentage fades every building fill toward its moonlit violet at dusk;
+   --aw folds the awnings up at night; --bpv is the folded base and strip paper */
+@property --nt { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+@property --aw { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --bpv { syntax: "<color>"; inherits: true; initial-value: #d6ccb6; }
+#path-layer {
+  --g1: #3e5f3d; --g2: #4f6f45; --g3: #607f50; --g4: #72905e; --g5: #87a26e; --g6: #9cb482; --g7: #b3c599;
+  --m0: #dcdcbf; --m1: #c5cda4; --m2: #d3d6b4; --tk: #7d6a58; --sh: rgba(43, 32, 50, .17); --hole: #efe6d2;
+  --card: #fffdf6;
+  --pv-sh: rgba(43, 32, 50, .14); --pv-edge: #ab9a7c; --pv-hi: #fffdf6; --pv-mortar: #d3c3a3;
+  --pv-stone: #f8f1e3; --pv-stone2: #ece0c6; --pv-stone3: #fffaf0;
+  --nt: 0%; --aw: 1; --bpv: #d6ccb6; --btr: #fbf7ee; --bg: #e4e6dc; --lit: #ffe9a8;
+  /* the town's moonlit targets (static: --nt does the fading) */
+  --nw: #4f4876; --nws: #3a3459; --nr: #3a3359; --nrs: #2b2648; --nrt: #4b4470; --na: #574f7d; --nd: #2b2545; --ng: #2b2545;
+  --ntr: #cbbfc6; --nf: #3a3359;
+  transition: --g1 1.4s, --g2 1.4s, --g3 1.4s, --g4 1.4s, --g5 1.4s, --g6 1.4s, --g7 1.4s, --m0 1.4s, --m1 1.4s, --m2 1.4s, --tk 1.4s, --sh 1.4s,
+    --card 1.4s, --pv-sh 1.4s, --pv-edge 1.4s, --pv-hi 1.4s, --pv-mortar 1.4s, --pv-stone 1.4s, --pv-stone2 1.4s, --pv-stone3 1.4s,
+    --nt 1.4s, --aw 1.4s, --bpv 1.4s;
+  /* a stop-motion fade: the night palette changes in 7 steps, not every frame. Each step restyles the whole paper
+     scenery (every node inherits these tokens), so 7 restyles instead of ~85 keep the dusk and dawn fades smooth on
+     slow machines; the sky behind still cross-fades smoothly */
+  transition-timing-function: steps(7, jump-end);
+}
+/* night: the same cut-outs, now in violet paper a shade lighter than the sky (moonlit), so every sheet still reads
+   as a cut-out in front of the backdrop; the cobbles turn to moonlit violet stone and the tags dim a little */
+body[data-phase="dusk"] #path-layer {
+  --g1: #2b2648; --g2: #353056; --g3: #403a63; --g4: #4b4470; --g5: #574f7d; --g6: #635a8a; --g7: #706797;
+  --m0: #3d355d; --m1: #322c50; --m2: #3a3359; --tk: #221d37; --sh: rgba(8, 5, 20, .45); --hole: #2b2545;
+  --card: #f3eef0;
+  --pv-sh: rgba(8, 5, 20, .4); --pv-edge: #5d5672; --pv-hi: #8f88a1; --pv-mortar: #6f6884;
+  --pv-stone: #8a839a; --pv-stone2: #7e778f; --pv-stone3: #958ea6;
+  --nt: 74%; --aw: .3; --bpv: #4a4268;
+}
+/* the worn band the chef has walked: a darker stretch down the middle; at night, moonlit stone polished by footsteps */
+#walk-layer { --pv-wear: rgba(120, 98, 66, .24); transition: --pv-wear 1.4s; }
+body[data-phase="dusk"] #walk-layer { --pv-wear: rgba(255, 244, 214, .13); }
+#walk-layer .wear { fill: none; stroke: var(--pv-wear); }
+@media (prefers-reduced-motion: reduce) { #path-layer, #walk-layer { transition: none; } }
+.decor .g1 { fill: var(--g1); } .decor .g2 { fill: var(--g2); } .decor .g3 { fill: var(--g3); } .decor .g4 { fill: var(--g4); }
+.decor .g5 { fill: var(--g5); } .decor .g6 { fill: var(--g6); } .decor .g7 { fill: var(--g7); }
+.decor .m0 { fill: var(--m0); } .decor .m1 { fill: var(--m1); } .decor .m2 { fill: var(--m2); }
+.decor .tk { fill: var(--tk); } .decor .sh { fill: var(--sh); } .decor .bpv { fill: var(--bpv); }
+.decor .lot { fill: var(--m0); }               /* the paper ground the buildings stand on */
+/* the footpath: every layer is a stroke of the same curve (walk.js drawPaving); round caps turn the dashes into cobbles */
+.pv-sh, .pv-edge, .pv-hi, .pv-mortar, .pv-stone, .pv-stone2, .pv-stone3, .pv-stone-ring { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pv-sh { stroke: var(--pv-sh); } .pv-edge { stroke: var(--pv-edge); } .pv-hi { stroke: var(--pv-hi); } .pv-mortar { stroke: var(--pv-mortar); }
+.pv-stone, .pv-stone-ring { stroke: var(--pv-stone); } .pv-stone2 { stroke: var(--pv-stone2); } .pv-stone3 { stroke: var(--pv-stone3); }
+.pv-sh-f { fill: var(--pv-sh); } .pv-edge-f { fill: var(--pv-edge); } .pv-hi-f { fill: var(--pv-hi); } .pv-mortar-f { fill: var(--pv-mortar); }
+.pv-centre { fill: var(--pv-stone3); stroke: var(--pv-edge); stroke-width: 1.5; }
+/* stop tags on sticks */
+.tag-card { fill: var(--card); stroke: #d6c8aa; stroke-width: 1; stroke-linejoin: round; }
+.tag-edge { fill: #ddd0b2; }
+.tag-sh, .tag-stick-sh { fill: var(--sh); stroke: var(--sh); }
+.tag-sh { stroke: none; }
+.tag-stick-sh { stroke-width: 3; stroke-linecap: round; }
+.tag-hole { fill: var(--hole); stroke: #b9a88a; stroke-width: 1; }
+.tag-stick { stroke: #8c7a5f; stroke-width: 3; stroke-linecap: round; }
+.tag-kicker { font: 800 9.5px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; fill: #6a604f; text-anchor: middle; }
+.tag-name { font: 700 17px "Caveat", "Comic Sans MS", cursive; fill: #1a1815; text-anchor: middle; }
 .content { position: relative; z-index: 1; max-width: 1320px; margin: 0 auto; padding: 0 64px 0 32px; }
 .content > * { pointer-events: auto; }
 
+/* the speech bubble: a paper cut-out with a tail that points at the chef (walk.js sets --tx) */
 #bubble {
-  position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
-  max-width: 230px; padding: 9px 13px; border-radius: 14px;
-  transition: opacity .25s, max-width .2s;
-  background: #fff; color: var(--ink); border: 1px solid var(--ring);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-  font-size: .9rem; line-height: 1.35; font-weight: 550;
+  position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; will-change: transform;
+  max-width: 230px; padding: 9px 14px 10px; border-radius: 16px 13px 17px 12px / 13px 16px 12px 17px;
+  background: #fffdf6; color: var(--ink); border: 1.5px solid #d3c4a5;
+  filter: drop-shadow(2px 3px 0 rgba(58, 44, 30, .16)) drop-shadow(0 8px 10px rgba(43, 32, 50, .16));
+  font-size: .9rem; line-height: 1.35; font-weight: 560;
   transition: opacity .25s;
   opacity: 0;
 }
+#bubble::before, #bubble::after { content: ""; position: absolute; top: 100%; left: var(--tx, 50%); pointer-events: none; }
+#bubble::before { margin: 0 0 0 -11px; border: 11px solid transparent; border-top: 13px solid #d3c4a5; border-bottom: 0;
+  transform: skewX(var(--skew, -12deg)); transform-origin: 50% 0; }
+#bubble::after { margin: -2px 0 0 -9px; border: 9px solid transparent; border-top: 11px solid #fffdf6; border-bottom: 0;
+  transform: skewX(var(--skew, -12deg)); transform-origin: 50% 0; }
+#bubble.lean { --skew: 12deg; }
 #bubble.show { opacity: 1; }
 #bubble.tight { max-width: 168px; }
 #bubble span { display: block; transition: opacity .2s; }
@@ -71,13 +175,23 @@ h2 { margin: 2px 0 6px; font-size: 1.65rem; line-height: 1.18; letter-spacing: -
 }
 .picker { margin-top: 30px; }
 .picker-q { font-weight: 650; margin-bottom: 10px; }
-.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 620px; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 9px; max-width: 640px; }
+/* cuisine chips: little paper tags, each cut a touch crooked, with a punched hole for the string */
 .chip {
-  font: inherit; font-size: .95rem; padding: 7px 15px; border-radius: 999px; cursor: pointer;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--axis); transition: transform .12s, background .2s;
+  --r: -1.2deg;
+  font: inherit; font-size: .95rem; font-weight: 560; padding: 7px 15px 7px 25px; cursor: pointer; position: relative;
+  border-radius: 4px 9px 9px 4px; color: var(--ink); border: 1px solid #d6c8aa;
+  background: radial-gradient(circle at 11px 50%, #b9a88a 0 2.6px, #e8dcc3 3.1px, transparent 3.6px), #fffdf6;
+  box-shadow: 0 2px 0 #d9ccb0, 2px 4px 0 rgba(58, 44, 30, .10), 0 6px 10px -4px rgba(58, 44, 30, .3);
+  transform: rotate(var(--r)); transition: transform .14s, box-shadow .14s, background .2s, color .2s;
 }
-.chip:hover { transform: translateY(-1px); }
-.chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chip:nth-child(2n) { --r: 1deg; }
+.chip:nth-child(3n) { --r: -.4deg; }
+.chip:hover { transform: rotate(var(--r)) translateY(-2px); box-shadow: 0 3px 0 #d9ccb0, 3px 6px 0 rgba(58, 44, 30, .10), 0 10px 14px -4px rgba(58, 44, 30, .3); }
+.chip:active { transform: rotate(var(--r)) translateY(1px); box-shadow: 0 1px 0 #d9ccb0; }
+.chip[aria-pressed="true"] { color: #fffaf0; border-color: #1a1815;
+  background: radial-gradient(circle at 11px 50%, #efe6d2 0 2.6px, #4a443b 3.1px, transparent 3.6px), #26231f;
+  box-shadow: 0 2px 0 #000, 2px 4px 0 rgba(58, 44, 30, .14), 0 6px 10px -4px rgba(58, 44, 30, .35); }
 .scroll-cue { margin-top: auto; padding-bottom: 240px; color: var(--muted); font-weight: 600; font-size: .95rem; }
 
 .plaza {
@@ -85,23 +199,33 @@ h2 { margin: 2px 0 6px; font-size: 1.65rem; line-height: 1.18; letter-spacing: -
   margin-top: 34vh;
   background: var(--surface);
   border: 1px solid var(--ring);
-  border-radius: 22px;
+  border-radius: 6px;
   padding: 24px 28px 26px;
   scroll-margin-top: 24px;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03), 0 10px 30px rgba(60, 50, 30, 0.05);
+  box-shadow: var(--paper-shadow);
   transition: box-shadow .5s, border-color .5s;
 }
 .plaza[data-side="left"] { margin-right: auto; }
 .plaza[data-side="right"] { margin-left: auto; }
 .plaza.end { margin-left: auto; margin-right: auto; margin-top: 46vh; width: min(920px, 100%); }
-.plaza.here { box-shadow: 0 0 0 6px rgba(11, 11, 11, 0.05), 0 16px 40px rgba(40, 30, 20, 0.16); }
+.plaza.here { box-shadow: var(--paper-shadow-here); }
 .plaza-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 4px; }
+/* each plaza's kicker (and the title page's) is a kraft paper tag with a punched hole */
+.plaza .kicker, .trailhead .kicker {
+  display: inline-block; position: relative; margin: 0 0 6px -2px; padding: 3px 11px 3px 22px;
+  color: #574f43; transform: rotate(-1.2deg); transform-origin: 0 50%;
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 9px 100%, 0 50%);
+  background: radial-gradient(circle at 11px 50%, var(--surface) 0 2.4px, #b9a88a 2.9px, transparent 3.4px), var(--grain), var(--kraft);
+  box-shadow: inset 0 -2px 0 rgba(58, 44, 30, .1);
+}
 .fs-btn {
   flex: none; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--ink2); border: 1px solid var(--axis);
+  padding: 6px 12px; border-radius: 5px; background: #fffdf6; color: var(--ink2); border: 1px solid #d6c8aa;
+  box-shadow: 0 2px 0 #d9ccb0, 0 5px 8px -4px rgba(58, 44, 30, .3); transition: transform .12s, box-shadow .12s;
 }
-.fs-btn:hover { color: var(--ink); border-color: var(--ink2); }
+.fs-btn:hover { color: var(--ink); border-color: #b9a88a; transform: translateY(-1px); }
+.fs-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #d9ccb0; }
 .fs-btn svg { width: 14px; height: 14px; }
 
 /* ---------- ghost street ---------- */
@@ -116,11 +240,17 @@ h2 { margin: 2px 0 6px; font-size: 1.65rem; line-height: 1.18; letter-spacing: -
 .street-row.flip .cap { grid-column: 1; justify-self: end; text-align: right; }
 .street-row .cap { grid-row: 1; font-size: 1.12rem; line-height: 1.45; opacity: .25; transform: translateY(10px); transition: opacity .6s, transform .6s, color 1.2s; }
 .street-row.lit .cap { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .street-row .cap { transform: none; transition: opacity .6s, color 1.2s; } }   /* fade in, no slide */
 .street-row .cap .big { display: block; font-size: 2.1rem; letter-spacing: -0.01em; margin-bottom: 4px; }
 .street-row .shop { grid-row: 1; }
 .shop svg { overflow: visible; }
 .shop .addr { font-size: .85rem; color: var(--muted); text-align: center; margin-top: 4px; transition: color 1.2s; }
 .shop .ghost-g { cursor: default; pointer-events: all; }
+/* ghosts hang on a thread like paper cut-outs and sway a little */
+.shop .sway { transform-box: fill-box; transform-origin: 50% 0; animation: ghost-sway 3.4s ease-in-out infinite alternate; }
+.shop .ghost-thread { stroke: #d9d0ea; stroke-width: 1; vector-effect: non-scaling-stroke; }
+@keyframes ghost-sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .shop .sway { animation: none; } }
 
 /* ---------- charts ---------- */
 .chart { position: relative; width: 100%; }
@@ -141,21 +271,26 @@ svg text { font-family: inherit; }
 
 /* ---------- controls ---------- */
 .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 12px 0 4px; }
+/* buttons: card-stock with a visible paper thickness underneath; they press down into it */
 .btn {
   font: inherit; font-size: .95rem; font-weight: 600;
-  background: var(--ink); color: #fff; border: none; border-radius: 999px;
-  padding: 9px 18px; cursor: pointer; transition: transform .12s, opacity .2s;
+  background: #26231f; color: #fffaf0; border: 1px solid #1a1815; border-radius: 8px;
+  padding: 9px 18px; cursor: pointer; transition: transform .12s, opacity .2s, box-shadow .12s;
+  box-shadow: 0 3px 0 #000, 0 7px 10px -5px rgba(43, 32, 50, .45);
 }
-.btn:hover:not(:disabled) { transform: translateY(-1px); }
-.btn:disabled { opacity: .3; cursor: default; }
-.btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--axis); }
-.btn.blue { background: var(--blue); }
-.btn.orange { background: var(--orange); color: #0b0b0b; }
-.btn:focus-visible, .chip:focus-visible, .fs-btn:focus-visible, #minimap button:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 2px; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 0 #000, 0 9px 12px -5px rgba(43, 32, 50, .45); }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+.btn:disabled { opacity: .3; cursor: default; box-shadow: none; }
+.btn.secondary { background: #fffdf6; color: var(--ink); border: 1px solid #d6c8aa; box-shadow: 0 3px 0 #d9ccb0, 0 7px 10px -6px rgba(58, 44, 30, .35); }
+.btn.secondary:hover:not(:disabled) { box-shadow: 0 4px 0 #d9ccb0, 0 9px 12px -6px rgba(58, 44, 30, .35); }
+.btn.secondary:active:not(:disabled) { box-shadow: 0 1px 0 #d9ccb0; }
+.btn.blue { background: var(--blue); border-color: #1f5fae; box-shadow: 0 3px 0 #1f5fae, 0 7px 10px -5px rgba(43, 32, 50, .4); }
+.btn.orange { background: var(--orange); color: #0b0b0b; border-color: #c4522a; box-shadow: 0 3px 0 #b4441a, 0 7px 10px -5px rgba(43, 32, 50, .4); }
+.btn:focus-visible, .chip:focus-visible, .fs-btn:focus-visible, #minimap button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 .readout {
-  margin-top: 12px; padding: 12px 16px; border-radius: 12px;
-  background: var(--surface-2); color: var(--ink); font-size: 1rem;
+  margin-top: 12px; padding: 12px 16px; border-radius: 4px;
+  background: var(--surface-2); color: var(--ink); font-size: 1rem; box-shadow: inset 0 0 0 1px rgba(58, 44, 30, .06);
 }
 .readout:empty { display: none; }
 .readout .soft { color: var(--ink2); }
@@ -164,9 +299,9 @@ svg text { font-family: inherit; }
 .steps { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .step-dot {
   font: inherit; font-size: .85rem; font-weight: 700; width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
-  background: var(--surface); color: var(--ink2); border: 1px solid var(--axis);
+  background: #fffdf6; color: var(--ink2); border: 1px solid #d6c8aa; box-shadow: 0 2px 0 #d9ccb0;
 }
-.step-dot[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.step-dot[aria-pressed="true"] { background: #26231f; color: #fffaf0; border-color: #1a1815; box-shadow: 0 2px 0 #000; }
 .caption { min-height: 4.6em; margin: 8px 0 0; font-size: 1.02rem; }
 .caption b.o { color: var(--orange); }
 .caption b.b { color: var(--blue); }
@@ -194,32 +329,52 @@ footer.notes { max-width: 920px; margin: 60px auto 80px; color: var(--muted); fo
 .tooltip .t-sub { color: #c3c2b7; }
 
 /* ---------- mini-map ---------- */
-#minimap { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 30; }
-#minimap ol { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 22px; }
-#minimap .rail { position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; margin-left: -1px; background: var(--stone-edge); border-radius: 2px; }
-#minimap .marker {
-  position: absolute; left: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
-  background: #f3d2b3; border: 2px solid var(--ink); z-index: 2; pointer-events: none; transition: top .08s linear;
-}
+/* Storybook's trail card, cut from Paper Diorama's paper: a tiny winding trail with an icon at every stop. The card
+   is opaque grained paper with hand-cut (uneven) corners and a scaled-down stacked-paper shadow. */
+#minimap { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 30;
+  padding: 12px 8px; border-radius: 22px 19px 23px 18px / 19px 23px 18px 22px;
+  background: var(--grain), #fbf6ea; border: 1px solid #d6c8aa;
+  box-shadow: 0 1px 0 rgba(58, 44, 30, .16), 1px 2px 0 rgba(58, 44, 30, .08),
+    4px 5px 0 -2px #e6dbc3, 4px 6px 0 -1px rgba(58, 44, 30, .13), 0 14px 22px -12px rgba(43, 32, 50, .4); }
+#minimap ol { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 20px; width: 40px; }
+#minimap .mm-trail { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#minimap .mm-track { fill: none; stroke: #d9ccb0; stroke-width: 6; stroke-linecap: round; }
+#minimap .mm-dots { fill: none; stroke: #fffdf6; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0 5; }
+#minimap .mm-done { fill: none; stroke: #2f6b4f; stroke-width: 3; stroke-linecap: round; }
+#minimap .marker {                                                /* the chef: Paper Diorama's paper marker, moved by transform */
+  position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: #f3d2b3; border: 2px solid var(--ink); z-index: 2; pointer-events: none; will-change: transform;
+  box-shadow: 0 0 0 2px #fffdf6, 1px 2px 0 2px rgba(58, 44, 30, .22); transition: opacity .2s; }
+#minimap .marker.on-stop { opacity: 0; }
 #minimap li { position: relative; }
-#minimap button {
-  display: block; width: 14px; height: 14px; padding: 0; border-radius: 50%; cursor: pointer;
-  background: var(--page); border: 2px solid var(--stone-edge); position: relative; z-index: 1;
-}
-#minimap li.done button { background: var(--stone-edge); }
-#minimap li.here button { border-color: var(--ink); }
-#minimap .lbl {
-  position: absolute; right: 26px; top: 50%; transform: translateY(-50%); white-space: nowrap;
-  background: var(--ink); color: #fff; font-size: .78rem; font-weight: 600; padding: 4px 9px; border-radius: 7px;
-  opacity: 0; pointer-events: none; transition: opacity .15s;
-}
+#minimap li[data-side="left"] { translate: -6px 0; }              /* = the 6 px shift in walk.js layoutMinimap() */
+#minimap li[data-side="right"] { translate: 6px 0; }
+#minimap button {                                                 /* a paper disc with a visible thickness */
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: #fffdf6; color: #8a7f6c; border: 1.5px solid #d6c8aa; box-shadow: 0 1.5px 0 #d9ccb0;
+  position: relative; z-index: 1; transition: background .25s, color .25s, border-color .25s, transform .12s; }
+#minimap button:hover { transform: scale(1.12); }
+#minimap button svg { width: 14px; height: 14px; display: block; }
+#minimap li.done button { background: #e6ead9; color: #4f6b45; border-color: #a8b597; box-shadow: 0 1.5px 0 #a8b597; }
+#minimap li.here button { background: #2f6b4f; color: #fffaf0; border-color: #2f6b4f; box-shadow: 0 1.5px 0 #1f4f39; }
+#minimap li.here button::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(47, 107, 79, .35);
+  animation: mm-pulse 2.2s ease-out infinite; }
+@keyframes mm-pulse { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+#minimap .lbl {                                                   /* Paper Diorama's dark paper tag */
+  position: absolute; right: 38px; top: 50%; transform: translateY(-50%) rotate(-1.5deg); white-space: nowrap;
+  background: #26231f; color: #fffaf0; font-size: .78rem; font-weight: 600; padding: 4px 9px 4px 11px; border-radius: 3px 6px 6px 3px;
+  box-shadow: 2px 3px 0 rgba(58, 44, 30, .25); opacity: 0; pointer-events: none; transition: opacity .15s; }
 #minimap li:hover .lbl, #minimap button:focus-visible + .lbl { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #minimap li.here button::after { animation: none; } #minimap button, #minimap .marker { transition: none; } }
+/* desktop widths where the content touches the viewport: leave room for the trail card (58 px + 14 px + shadows) */
+@media (min-width: 861px) and (max-width: 1360px) { .content { padding-right: 84px; } }
 
 /* ---------- full screen ---------- */
 #fs-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(20, 19, 17, 0.55); }
 #fs-overlay[hidden] { display: none; }
 .fs-frame {
-  position: absolute; inset: 18px; background: var(--surface); color: var(--ink); border-radius: 20px;
+  position: absolute; inset: 18px; background: var(--surface); color: var(--ink); border-radius: 8px;
+  box-shadow: 3px 4px 0 rgba(58, 44, 30, .25), 0 24px 48px -12px rgba(20, 14, 30, .5);
   overflow: auto; padding: 18px 28px 28px;
 }
 .fs-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; position: sticky; top: -18px; background: var(--surface); padding: 10px 0; z-index: 2; }
@@ -230,65 +385,170 @@ footer.notes { max-width: 920px; margin: 60px auto 80px; color: var(--muted); fo
 @media (max-width: 860px) {
   .plaza.end { margin-top: 30vh; }
   :root { --lane: 0px; }
-  .content { padding: 0 12px 0 54px; }
+  .content { padding: 0 48px 0 54px; }    /* right: room for the slim trail card (+4 px for the plazas' paper shadow) */
   .plaza { width: 100%; padding: 18px 16px 20px; border-radius: 16px; margin-top: 22vh; }
   .street-row, .street-row.flip { grid-template-columns: 1fr; gap: 14px; min-height: 0; }
   .street-row .shop, .street-row.flip .shop, .street-row .cap, .street-row.flip .cap { grid-column: 1; justify-self: start; text-align: left; }
   .street-row .cap { grid-row: 1; }
   .street-row .shop { grid-row: 2; }
-  #minimap { right: 6px; }
-  #minimap ol { gap: 14px; }
-  #minimap button { width: 10px; height: 10px; }
+  #minimap { right: 5px; padding: 7px 3px; border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px; }
+  #minimap ol { gap: 12px; width: 26px; }
+  #minimap button { width: 19px; height: 19px; }
+  #minimap button svg { width: 11px; height: 11px; }
+  #minimap li[data-side="left"] { translate: -4px 0; }            /* = the 4 px shift in layoutMinimap() */
+  #minimap li[data-side="right"] { translate: 4px 0; }
+  #minimap .lbl { right: 28px; }
   #bubble { position: fixed; left: 12px !important; right: 12px; top: auto !important; bottom: 14px; transform: none !important; max-width: none; z-index: 40; }
+  #bubble::before, #bubble::after { display: none; }
   .fs-frame { inset: 6px; padding: 12px 14px 20px; }
 }
 @media (max-width: 560px) {
+  .content { padding-right: 12px; }       /* no trail card on phones */
   #minimap { display: none; }
   .fs-btn span { display: none; }
   h2 { font-size: 1.35rem; }
+  /* Plaza 3: the slider's label gets its own line, so the label doesn't squeeze into three and "200 m" stays in the card */
+  .dist { flex-wrap: wrap; row-gap: 4px; }
+  .dist > span { flex-basis: 100%; }
 }
 
 /* =====================================================================================================
    The sky: three layers that cross-fade. Day at the start, dusk on the ghost street, dawn once the ghosts
    are removed in Plaza 3, and full day again at the chef's shop.
    ===================================================================================================== */
-#sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  /* paper cut-outs for the sky, baked as static images */
+  --yhills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 220' preserveAspectRatio='none'%3E %3Cpath fill='rgba(90,80,50,.13)' transform='translate(0 -5)' d='M0 220L0 82C90 82 90 69 180 69C270 69 270 76 360 76C450 76 450 67 540 67C630 67 630 66 720 66C810 66 810 89 900 89C990 89 990 91 1080 91C1170 91 1170 57 1260 57C1350 57 1350 81 1440 81L1440 220Z'/%3E %3Cpath fill='%23e4e0c6' d='M0 220L0 82C90 82 90 69 180 69C270 69 270 76 360 76C450 76 450 67 540 67C630 67 630 66 720 66C810 66 810 89 900 89C990 89 990 91 1080 91C1170 91 1170 57 1260 57C1350 57 1350 81 1440 81L1440 220Z'/%3E %3Cpath fill='rgba(90,80,50,.13)' transform='translate(0 -5)' d='M0 220L0 138C90 138 90 111 180 111C270 111 270 141 360 141C450 141 450 121 540 121C630 121 630 143 720 143C810 143 810 137 900 137C990 137 990 110 1080 110C1170 110 1170 138 1260 138C1350 138 1350 123 1440 123L1440 220Z'/%3E %3Cpath fill='%23d8d9ba' d='M0 220L0 138C90 138 90 111 180 111C270 111 270 141 360 141C450 141 450 121 540 121C630 121 630 143 720 143C810 143 810 137 900 137C990 137 990 110 1080 110C1170 110 1170 138 1260 138C1350 138 1350 123 1440 123L1440 220Z'/%3E %3Cpath fill='rgba(90,80,50,.13)' transform='translate(0 -5)' d='M0 220L0 174C90 174 90 171 180 171C270 171 270 170 360 170C450 170 450 166 540 166C630 166 630 171 720 171C810 171 810 167 900 167C990 167 990 188 1080 188C1170 188 1170 178 1260 178C1350 178 1350 166 1440 166L1440 220Z'/%3E %3Cpath fill='%23cbd0ac' d='M0 220L0 174C90 174 90 171 180 171C270 171 270 170 360 170C450 170 450 166 540 166C630 166 630 171 720 171C810 171 810 167 900 167C990 167 990 188 1080 188C1170 188 1170 178 1260 178C1350 178 1350 166 1440 166L1440 220Z'/%3E %3C/svg%3E");
+  --cloud1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 110'%3E %3Cg transform='translate(40 -4) scale(.86)'%3E %3Cpath fill='rgba(110,92,70,.14)' transform='translate(5 6)' d='M30 78C14 78 10 62 24 58C22 44 38 36 52 44C56 26 82 18 96 34C104 16 136 14 146 34C158 26 180 32 180 48C196 46 210 60 202 72C210 76 206 84 196 84L34 84Z'/%3E %3Cpath fill='%23f1e8d4' d='M30 78C14 78 10 62 24 58C22 44 38 36 52 44C56 26 82 18 96 34C104 16 136 14 146 34C158 26 180 32 180 48C196 46 210 60 202 72C210 76 206 84 196 84L34 84Z'/%3E%3C/g%3E %3Cg transform='translate(0 16)'%3E %3Cpath fill='rgba(110,92,70,.2)' transform='translate(4 5)' d='M30 78C14 78 10 64 22 60C20 48 36 42 48 48C54 32 78 28 90 42C100 28 126 30 132 46C146 42 162 52 158 64C170 66 170 80 158 80L34 80Z'/%3E %3Cpath fill='%23fffbf1' d='M30 78C14 78 10 64 22 60C20 48 36 42 48 48C54 32 78 28 90 42C100 28 126 30 132 46C146 42 162 52 158 64C170 66 170 80 158 80L34 80Z'/%3E%3C/g%3E %3C/svg%3E");
+  --cloud2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 76'%3E %3Cpath fill='rgba(110,92,70,.17)' transform='translate(4 5)' d='M20 60C8 60 6 48 16 45C14 34 28 28 38 34C42 18 64 14 74 28C82 16 104 18 108 32C122 28 138 38 134 50C144 52 142 62 132 62Z'/%3E %3Cpath fill='%23fffbf1' d='M20 60C8 60 6 48 16 45C14 34 28 28 38 34C42 18 64 14 74 28C82 16 104 18 108 32C122 28 138 38 134 50C144 52 142 62 132 62Z'/%3E %3Cpath fill='%23f4ecdb' d='M40 60C38 52 46 48 52 50C56 42 68 42 72 48C78 44 88 46 88 54C96 54 100 58 98 61Z'/%3E %3C/svg%3E");
+  --ncloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 100'%3E %3Cpath fill='rgba(14,10,28,.35)' transform='translate(4 6)' d='M30 78C14 78 10 62 24 58C22 44 38 36 52 44C56 26 82 18 96 34C104 16 136 14 146 34C158 26 180 32 180 48C196 46 210 60 202 72C210 76 206 84 196 84L34 84Z'/%3E %3Cpath fill='%233f3760' d='M30 78C14 78 10 62 24 58C22 44 38 36 52 44C56 26 82 18 96 34C104 16 136 14 146 34C158 26 180 32 180 48C196 46 210 60 202 72C210 76 206 84 196 84L34 84Z'/%3E %3Cpath fill='%234a4170' d='M44 70C34 64 40 52 52 54C54 40 72 34 84 44C92 28 118 26 128 42C140 36 160 42 158 56C172 54 182 64 176 72Z'/%3E %3C/svg%3E");
+  --moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E %3Cdefs%3E%3Cmask id='m'%3E%3Crect width='64' height='64' fill='white'/%3E%3Ccircle cx='42' cy='22' r='21' fill='black'/%3E%3C/mask%3E %3Cmask id='n'%3E%3Crect width='64' height='64' fill='white'/%3E%3Ccircle cx='40' cy='24' r='20' fill='black'/%3E%3C/mask%3E%3C/defs%3E %3Cg transform='translate(2.5 3.5)'%3E%3Ccircle cx='30' cy='33' r='25' fill='rgba(8,4,20,.5)' mask='url(%23m)'/%3E%3C/g%3E %3Ccircle cx='30' cy='33' r='25' fill='%23efe3c0' mask='url(%23m)'/%3E %3Ccircle cx='29' cy='34' r='19' fill='%23fbf4de' mask='url(%23n)'/%3E %3Ccircle cx='17' cy='40' r='2.2' fill='%23e6d8b2'/%3E%3Ccircle cx='24' cy='49' r='1.5' fill='%23e6d8b2'/%3E %3C/svg%3E");
+  --sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'%3E %3Cpath transform='translate(3 4)' fill='rgba(120,92,50,.18)' d='M98.0 50.0L89.0 58.9L93.2 70.8L81.3 74.9L79.9 87.5L67.4 86.0L60.7 96.8L50.0 90.0L39.3 96.8L32.6 86.0L20.1 87.5L18.7 74.9L6.8 70.8L11.0 58.9L2.0 50.0L11.0 41.1L6.8 29.2L18.7 25.1L20.1 12.5L32.6 14.0L39.3 3.2L50.0 10.0L60.7 3.2L67.4 14.0L79.9 12.5L81.3 25.1L93.2 29.2L89.0 41.1Z'/%3E %3Cpath fill='%23f9e7b4' stroke='%23f9e7b4' stroke-width='3' stroke-linejoin='round' d='M98.0 50.0L89.0 58.9L93.2 70.8L81.3 74.9L79.9 87.5L67.4 86.0L60.7 96.8L50.0 90.0L39.3 96.8L32.6 86.0L20.1 87.5L18.7 74.9L6.8 70.8L11.0 58.9L2.0 50.0L11.0 41.1L6.8 29.2L18.7 25.1L20.1 12.5L32.6 14.0L39.3 3.2L50.0 10.0L60.7 3.2L67.4 14.0L79.9 12.5L81.3 25.1L93.2 29.2L89.0 41.1Z'/%3E %3C/svg%3E");
+  --nhills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 220' preserveAspectRatio='none'%3E %3Cpath fill='rgba(10,6,24,.35)' transform='translate(0 -5)' d='M0 220L0 82C90 82 90 69 180 69C270 69 270 76 360 76C450 76 450 67 540 67C630 67 630 66 720 66C810 66 810 89 900 89C990 89 990 91 1080 91C1170 91 1170 57 1260 57C1350 57 1350 81 1440 81L1440 220Z'/%3E %3Cpath fill='%233a3356' d='M0 220L0 82C90 82 90 69 180 69C270 69 270 76 360 76C450 76 450 67 540 67C630 67 630 66 720 66C810 66 810 89 900 89C990 89 990 91 1080 91C1170 91 1170 57 1260 57C1350 57 1350 81 1440 81L1440 220Z'/%3E %3Cpath fill='rgba(10,6,24,.35)' transform='translate(0 -5)' d='M0 220L0 138C90 138 90 111 180 111C270 111 270 141 360 141C450 141 450 121 540 121C630 121 630 143 720 143C810 143 810 137 900 137C990 137 990 110 1080 110C1170 110 1170 138 1260 138C1350 138 1350 123 1440 123L1440 220Z'/%3E %3Cpath fill='%23302a4a' d='M0 220L0 138C90 138 90 111 180 111C270 111 270 141 360 141C450 141 450 121 540 121C630 121 630 143 720 143C810 143 810 137 900 137C990 137 990 110 1080 110C1170 110 1170 138 1260 138C1350 138 1350 123 1440 123L1440 220Z'/%3E %3Cpath fill='rgba(10,6,24,.35)' transform='translate(0 -5)' d='M0 220L0 174C90 174 90 171 180 171C270 171 270 170 360 170C450 170 450 166 540 166C630 166 630 171 720 171C810 171 810 167 900 167C990 167 990 188 1080 188C1170 188 1170 178 1260 178C1350 178 1350 166 1440 166L1440 220Z'/%3E %3Cpath fill='%2328233e' d='M0 220L0 174C90 174 90 171 180 171C270 171 270 170 360 170C450 170 450 166 540 166C630 166 630 171 720 171C810 171 810 167 900 167C990 167 990 188 1080 188C1170 188 1170 178 1260 178C1350 178 1350 166 1440 166L1440 220Z'/%3E %3C/svg%3E");
+  --dhills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 220' preserveAspectRatio='none'%3E %3Cpath fill='rgba(90,70,110,.14)' transform='translate(0 -5)' d='M0 220L0 82C90 82 90 69 180 69C270 69 270 76 360 76C450 76 450 67 540 67C630 67 630 66 720 66C810 66 810 89 900 89C990 89 990 91 1080 91C1170 91 1170 57 1260 57C1350 57 1350 81 1440 81L1440 220Z'/%3E %3Cpath fill='%23e4d6e6' d='M0 220L0 82C90 82 90 69 180 69C270 69 270 76 360 76C450 76 450 67 540 67C630 67 630 66 720 66C810 66 810 89 900 89C990 89 990 91 1080 91C1170 91 1170 57 1260 57C1350 57 1350 81 1440 81L1440 220Z'/%3E %3Cpath fill='rgba(90,70,110,.14)' transform='translate(0 -5)' d='M0 220L0 138C90 138 90 111 180 111C270 111 270 141 360 141C450 141 450 121 540 121C630 121 630 143 720 143C810 143 810 137 900 137C990 137 990 110 1080 110C1170 110 1170 138 1260 138C1350 138 1350 123 1440 123L1440 220Z'/%3E %3Cpath fill='%23dccbdc' d='M0 220L0 138C90 138 90 111 180 111C270 111 270 141 360 141C450 141 450 121 540 121C630 121 630 143 720 143C810 143 810 137 900 137C990 137 990 110 1080 110C1170 110 1170 138 1260 138C1350 138 1350 123 1440 123L1440 220Z'/%3E %3Cpath fill='rgba(90,70,110,.14)' transform='translate(0 -5)' d='M0 220L0 174C90 174 90 171 180 171C270 171 270 170 360 170C450 170 450 166 540 166C630 166 630 171 720 171C810 171 810 167 900 167C990 167 990 188 1080 188C1170 188 1170 178 1260 178C1350 178 1350 166 1440 166L1440 220Z'/%3E %3Cpath fill='%23d3c2d5' d='M0 220L0 174C90 174 90 171 180 171C270 171 270 170 360 170C450 170 450 166 540 166C630 166 630 171 720 171C810 171 810 167 900 167C990 167 990 188 1080 188C1170 188 1170 178 1260 178C1350 178 1350 166 1440 166L1440 220Z'/%3E %3C/svg%3E");
+}
 #sky > div { position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s ease; }
 #sky[data-phase="day"] .day, #sky[data-phase="dusk"] .dusk, #sky[data-phase="dawn"] .dawn { opacity: 1; }
-#sky .day { background: linear-gradient(#eef0ea 0%, #f6f4ee 45%, #f6f2e8 100%); }
-#sky .day::after { content: ""; position: absolute; inset: 0; opacity: var(--low, 0);             /* sunset glow */
-  background: linear-gradient(transparent 30%, rgba(244, 168, 116, .34) 100%); }
-#sky .dusk { background: linear-gradient(#141a35 0%, #252a52 45%, #4b3d63 85%, #6a4c68 100%); }
-#sky .stars { position: absolute; inset: 0 0 35% 0; opacity: .85;
-  background-image:
-    radial-gradient(1.6px 1.6px at 8% 12%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 22% 30%, #fff 60%, transparent 62%),
-    radial-gradient(1.8px 1.8px at 37% 8%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 51% 22%, #fff 60%, transparent 62%),
-    radial-gradient(1.5px 1.5px at 64% 6%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 71% 34%, #fff 60%, transparent 62%),
-    radial-gradient(1.7px 1.7px at 86% 18%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 93% 40%, #fff 60%, transparent 62%),
-    radial-gradient(1.3px 1.3px at 14% 52%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 44% 46%, #fff 60%, transparent 62%),
-    radial-gradient(1.4px 1.4px at 58% 58%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 80% 55%, #fff 60%, transparent 62%); }
-#sky .dawn { background: linear-gradient(#d9dbe8 0%, #f1dcd6 40%, #f9e4cf 75%, #f8ecdc 100%); }
+/* day: warm paper with long fibers and grain */
+#sky .day { background: var(--fibers), var(--grain), linear-gradient(#ece1c9 0%, #f2eadb 48%, #f1e8d6 100%); }
+#sky .day::after { content: ""; position: absolute; inset: 0; opacity: var(--low, 0);             /* sunset glow: dusty rose, not orange */
+  background: linear-gradient(transparent 30%, rgba(214, 150, 170, .30) 100%); }
+/* paper-cut clouds that sway a little, as if hung in front of the backdrop. They sit on a "drift" sheet two
+   screens tall (the second screen repeats the first; walk.js adds the copies) that slides up at a fraction of the
+   scroll speed, so the clouds are a far paper layer with parallax rather than stickers fixed to the screen. */
+#sky .drift { position: absolute; left: 0; right: 0; top: 0; height: 200%; will-change: transform; }
+#sky .cloud { position: absolute; display: block; width: 230px; aspect-ratio: 240 / 110; background: var(--cloud1) center / contain no-repeat;
+  top: var(--y); animation: cloud-sway 11s ease-in-out infinite alternate; }
+#sky .cloud.dup { top: calc(var(--y) + 50%); }
+#sky .cloud.k2 { width: 150px; aspect-ratio: 160 / 76; background-image: var(--cloud2); animation-duration: 9s; animation-delay: -4s; }
+#sky .cloud.n { background-image: var(--ncloud); aspect-ratio: 220 / 100; opacity: .9; }
+#sky .c1 { left: 5%; --y: 3%; }
+#sky .c2 { right: 9%; --y: 14%; animation-delay: -6s; }
+#sky .c3 { left: 14%; --y: 26%; }
+#sky .c4 { right: 4%; --y: 37%; width: 190px; animation-delay: -2s; }
+#sky .cloud.n.c2 { right: 5%; --y: 9%; width: 170px; }
+#sky .cloud.n.c4 { left: 3%; right: auto; --y: 31%; }
+/* clouds on a sky layer that isn't showing hold still */
+#sky:not([data-phase="day"]) .day .cloud, #sky:not([data-phase="dusk"]) .dusk .cloud, #sky:not([data-phase="dawn"]) .dawn .cloud,
+#sky:not([data-phase="dusk"]) .stars { animation-play-state: paused; }
+@keyframes cloud-sway { from { transform: translateX(-9px) rotate(-1.2deg); } to { transform: translateX(9px) rotate(1deg); } }
+/* night: dark violet paper, stars punched through it, cloud banks and hills cut from lighter violet sheets */
+#sky .dusk { background: var(--grain), linear-gradient(#211c35 0%, #2a2443 45%, #3a3256 85%, #463c63 100%); }
+#sky .stars { position: absolute; inset: 0; background-image:
+    radial-gradient(circle 5px at 25% 10%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 3.5px at 48% 9%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 3.5px at 41% 65%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 23% 39%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 77% 58%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 7px at 23% 65%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4px at 79% 57%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 7px at 18% 22%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 94% 60%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 7px at 10% 44%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4px at 39% 20%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 6px at 47% 9%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 83% 3%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 6px at 57% 62%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 21% 31%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 43% 14%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%); }
+#sky .stars.s2 { background-image:
+    radial-gradient(circle 4px at 46% 28%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4.5px at 20% 48%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 3.5px at 50% 63%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 7px at 34% 66%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 7px at 6% 28%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 5px at 93% 67%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 3.5px at 17% 19%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 6px at 15% 61%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 7px at 8% 49%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4px at 87% 65%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 5px at 67% 52%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 4px at 87% 55%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 3.5px at 40% 26%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%),
+    radial-gradient(circle 5px at 21% 62%, #fff8e2 0 26%, rgba(255, 244, 214, .32) 40%, transparent 100%); }
+#sky .stars { animation: twinkle 3.2s ease-in-out infinite alternate; }
+#sky .stars.s2 { animation-duration: 4.1s; animation-delay: -2s; }
+@keyframes twinkle { from { opacity: .55; } to { opacity: 1; } }
+/* layered paper hills along the bottom of the backdrop; the sun and moon set behind them */
+#sky .hills { position: absolute; left: 0; right: 0; bottom: 0; height: min(170px, 21vh); background: var(--nhills) bottom / 100% 100% no-repeat;
+  opacity: 0; transition: opacity 1.8s ease; }
+#sky .h-dawn { background-image: var(--dhills); }
+#sky .h-day { background-image: var(--yhills); }
+#sky[data-phase="dusk"] .h-night, #sky[data-phase="dawn"] .h-dawn, #sky[data-phase="day"] .h-day { opacity: 1; }
+/* dawn: lilac to blush paper */
+#sky .dawn { background: var(--fibers), var(--grain), linear-gradient(#ddd6ea 0%, #eedfe6 42%, #f5e6e2 75%, #f4ebde 100%); }
+#sky .dawn .cloud { opacity: .9; }
 /* the sun and moon ride an arc across the sky; walk.js places them from the scroll position */
-#sky .sun, #sky .moon { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform; transform: translate(-300px, -300px); }
-#sky .sun { --c: #fbdc84; width: 70px; height: 70px; background: var(--c); opacity: .85;
-  box-shadow: 0 0 60px 30px color-mix(in srgb, var(--c) 45%, transparent); }
-#sky .moon { width: 58px; height: 58px; box-shadow: inset -14px 6px 0 0 #f4efd9, 0 0 40px rgba(244, 239, 217, .18); }
+#sky .sun, #sky .moon { position: absolute; left: 0; top: 0; will-change: transform; transform: translate(-300px, -300px); }
+/* the sun: layered paper discs (their color follows --c as it sets) on a scalloped paper burst */
+#sky .sun { --c: #fbdc84; --c2: #f3c552; width: 70px; height: 70px; border-radius: 50%; overflow: visible; transform-origin: 35px 35px; }
+#sky .sun::before { content: ""; position: absolute; inset: -22px; background: var(--sun) center / contain no-repeat; }
+#sky .sun::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--c2) 0 16px, transparent 16.6px),
+    radial-gradient(circle at calc(50% + 2px) calc(50% + 3px), rgba(110, 84, 46, .22) 0 16px, transparent 16.6px),
+    radial-gradient(circle at 50% 50%, var(--c) 0 25px, transparent 25.6px),
+    radial-gradient(circle at calc(50% + 2px) calc(50% + 3px), rgba(110, 84, 46, .2) 0 25px, transparent 25.6px),
+    radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--c) 45%, #fffbef) 0 35px, transparent 35.6px);
+  box-shadow: 3px 4px 0 rgba(120, 92, 50, .14); }
+/* the moon: a paper crescent with a faint glow */
+#sky .moon { width: 58px; height: 58px; background: var(--moon) center / contain no-repeat; transform-origin: 29px 29px;
+  filter: drop-shadow(0 0 14px rgba(250, 240, 210, .35)); }
+@media (prefers-reduced-motion: reduce) { #sky .cloud, #sky .stars { animation: none; } #sky .hills { transition: none; } }
+/* the text fills a phone screen, so the paper clouds are cut smaller and sit further back */
+@media (max-width: 560px) {
+  #sky .cloud, #sky .cloud.c4, #sky .cloud.n.c2 { width: 132px; }
+  #sky .cloud.k2 { width: 92px; }
+  #sky .cloud, #sky .cloud.n, #sky .dawn .cloud { opacity: .7; }
+  /* the sun and moon always pass behind text on a phone: there they are a quieter, background sheet */
+  #sky .sun { opacity: .62; }
+  #sky .moon { opacity: .75; }
+}
 
 /* text that sits straight on the sky turns light at dusk */
 .street { transition: color 1.2s; }
 body[data-phase="dusk"] .street { --ink: #f1edf7; --ink2: #cfc8e2; --muted: #ada6c6; color: var(--ink); }
+/* a soft violet halo keeps the light text readable where the moon or a punched star passes behind it */
+body[data-phase="dusk"] .street-row .cap, body[data-phase="dusk"] .shop .addr { text-shadow: 0 0 3px #231d3a, 0 0 10px rgba(35, 29, 58, .9); }
 body[data-phase="dusk"] footer.notes { color: #ada6c6; }
-#path-layer .decor { transition: filter 1.2s; }
-body[data-phase="dusk"] #path-layer .decor { filter: brightness(.42) saturate(.7); }   /* trees become silhouettes */
-body[data-phase="dusk"] #minimap .rail { background: #6c6688; }
+
+/* the town's lit windows (walk.js lightUp): they come on one after another at dusk as the chef reaches them, and go
+   out at dawn. By day nothing is lit: the chef's own shop is the only daytime glow. */
+#path-layer .lights use { opacity: 0; transition: opacity .8s; }
+#path-layer .lights.instant use { transition: none; }
+body[data-phase="dusk"] #path-layer .lights use.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #path-layer .lights use { transition: none; } }
 
 /* the chef's shop at the end of the path */
 #path-layer .shop-window { fill: #ded6c4; transition: fill .8s; }
-#path-layer .open .shop-window { fill: #fff0bf; }
+#path-layer .open .shop-window { fill: #ffe9a8; }
+/* its glow when the chef arrives and it opens: a cream halo behind it, a wash on the wall, a pool on the ground */
+#path-layer .shop-glow { opacity: 0; transition: opacity 1.2s .2s; }
+#path-layer .open .shop-glow { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #path-layer .shop-glow, #path-layer .shop-window, #path-layer .shop-open-sign { transition: none; } }
 #path-layer .shop-open-sign { opacity: 0; transition: opacity .6s .3s; }
 #path-layer .open .shop-open-sign { opacity: 1; }
 #path-layer .shop-ghost { opacity: .75; }
-#path-layer .shop-plaque { stroke: #f6f4ee; }
+#path-layer .shop-plaque { stroke: #f2eadb; }
 
 /* =====================================================================================================
    Each plaza is a different place on the street. Blue and orange stay reserved for the data.
@@ -312,14 +572,15 @@ body[data-phase="dusk"] #minimap .rail { background: #6c6688; }
     radial-gradient(ellipse 210px 44px at 10% 26%, rgba(110, 120, 130, .05), transparent 70%) padding-box,
     linear-gradient(180deg, #ffffff, #f3f5f6) padding-box,
     linear-gradient(160deg, #eef0f2, #b4bbc2 28%, #f4f6f7 52%, #a6adb4 78%, #dde1e4) border-box;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10), inset 0 3px 8px rgba(0, 0, 0, .06), 0 12px 30px rgba(40, 45, 55, .16);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10), inset 0 3px 8px rgba(0, 0, 0, .06), 0 1px 0 rgba(58, 44, 30, .2),
+    3px 4px 0 rgba(58, 44, 30, .12), 0 22px 36px -16px rgba(43, 32, 50, .38);
   margin-bottom: 24px;                                               /* room for the tray */
 }
 .plaza[data-theme="whiteboard"].here { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10), inset 0 3px 8px rgba(0, 0, 0, .06),
-  0 0 0 6px rgba(120, 130, 140, .14), 0 16px 40px rgba(40, 45, 55, .22); }
+  0 1px 0 rgba(58, 44, 30, .2), 3px 4px 0 rgba(58, 44, 30, .12), 0 28px 46px -14px rgba(43, 32, 50, .5); }
 /* the tray: a black and a green marker, and an eraser */
 .plaza[data-theme="whiteboard"]::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -25px; height: 15px;
-  border-radius: 0 0 9px 9px; box-shadow: 0 4px 8px rgba(30, 35, 45, .18);
+  border-radius: 0 0 9px 9px; box-shadow: 2px 3px 0 rgba(58, 44, 30, .16), 0 6px 10px -4px rgba(30, 35, 45, .25);
   background:
     linear-gradient(90deg, #111 0 26%, #2a2e33 26% 100%) 14% 2px / 64px 8px no-repeat,
     linear-gradient(90deg, #2f6b4f 0 74%, #1f4a36 74% 100%) 30% 3px / 60px 8px no-repeat,
@@ -353,34 +614,48 @@ body[data-phase="dusk"] #minimap .rail { background: #6c6688; }
 /* Plaza 2: a storefront with a striped awning (the same taupe as the ghost street's shops) */
 .plaza[data-theme="awning"] { padding-top: 54px; overflow: hidden; }
 .plaza[data-theme="awning"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 24px;
-  background: repeating-linear-gradient(90deg, #b5ab99 0 34px, #ece6d8 34px 68px); }
+  background: var(--grain), repeating-linear-gradient(90deg, #b5ab99 0 34px, #ece6d8 34px 68px); }
 .plaza[data-theme="awning"]::after { content: ""; position: absolute; left: 0; right: 0; top: 24px; height: 12px;
+  filter: drop-shadow(0 3px 0 rgba(58, 44, 30, .14));
   background: radial-gradient(circle at 17px 0, #b5ab99 16.5px, transparent 17px) 0 0 / 68px 12px repeat-x,
               radial-gradient(circle at 17px 0, #ece6d8 16.5px, transparent 17px) 34px 0 / 68px 12px repeat-x; }
 
 /* Plaza 3: graph paper on a clipboard */
-.plaza[data-theme="clipboard"] { border: 14px solid #b88a58; border-top-width: 30px; border-radius: 14px;
-  background: radial-gradient(rgba(0, 0, 0, .07) 1px, transparent 1.4px) 0 0 / 18px 18px, #fdfcf8; }
+.plaza[data-theme="clipboard"] { border: 14px solid transparent; border-top-width: 30px; border-radius: 14px;
+  background: radial-gradient(rgba(0, 0, 0, .07) 1px, transparent 1.4px) 0 0 / 18px 18px padding-box,
+    linear-gradient(#fdfcf8, #fdfcf8) padding-box,
+    var(--grain) border-box, linear-gradient(160deg, #b7a27f, #a89474 60%, #9a8668) border-box;
+  box-shadow: inset 0 0 0 1px rgba(58, 44, 30, .12), 0 1px 0 rgba(58, 44, 30, .2), 3px 4px 0 rgba(58, 44, 30, .14),
+    0 22px 36px -16px rgba(43, 32, 50, .4); }
 .plaza[data-theme="clipboard"]::before { content: ""; position: absolute; left: 50%; top: -40px; width: 130px; height: 34px;
   margin-left: -65px; border-radius: 8px 8px 12px 12px; background: linear-gradient(#d8d8d4, #9d9d98);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .6); }
-.plaza[data-theme="clipboard"].here { box-shadow: 0 0 0 6px rgba(184, 138, 88, .18), 0 16px 40px rgba(40, 30, 20, .18); }
+  box-shadow: 2px 3px 0 rgba(58, 44, 30, .25), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -2px 0 rgba(0, 0, 0, .12); }
+.plaza[data-theme="clipboard"].here { box-shadow: inset 0 0 0 1px rgba(58, 44, 30, .12), 0 1px 0 rgba(58, 44, 30, .2),
+  3px 4px 0 rgba(58, 44, 30, .14), 0 28px 46px -14px rgba(43, 32, 50, .52); }
 
 /* Plaza 4: a realtor's corkboard with listings pinned to it */
-.plaza[data-theme="cork"], .fs-frame[data-theme="cork"] { --ink2: #3a3128; --muted: #4f4234; --axis: #8d7558;
-  background: radial-gradient(rgba(90, 60, 30, .22) 1px, transparent 1.6px) 0 0 / 9px 9px,
-              radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.6px) 4px 6px / 13px 13px, #d4b183; }
-.plaza[data-theme="cork"] { border: 12px solid #8a6744; border-radius: 14px; }
-.plaza[data-theme="cork"].here { box-shadow: 0 0 0 6px rgba(138, 103, 68, .18), 0 16px 40px rgba(40, 30, 20, .22); }
+.plaza[data-theme="cork"], .fs-frame[data-theme="cork"] { --ink2: #3a3128; --muted: #4f4234; --axis: #8a7a63;
+  background: radial-gradient(rgba(80, 64, 40, .2) 1px, transparent 1.6px) 0 0 / 9px 9px,
+              radial-gradient(rgba(255, 255, 255, .18) 1px, transparent 1.6px) 4px 6px / 13px 13px, var(--grain), #cdb994; }
+.plaza[data-theme="cork"] { border: 12px solid #7d6a55; border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12), inset 2px 3px 0 rgba(58, 44, 30, .14), 0 1px 0 rgba(58, 44, 30, .2),
+    3px 4px 0 rgba(58, 44, 30, .14), 0 22px 36px -16px rgba(43, 32, 50, .4); }
+.plaza[data-theme="cork"].here { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12), inset 2px 3px 0 rgba(58, 44, 30, .14),
+  0 1px 0 rgba(58, 44, 30, .2), 3px 4px 0 rgba(58, 44, 30, .14), 0 28px 46px -14px rgba(43, 32, 50, .52); }
 [data-theme="cork"] .fs-btn { background: rgba(255, 253, 248, .7); }
 .listing, .sheet { --surface: #fffdf8; --ink2: #52514e; --muted: #6f6c66; --axis: #c3c2b7; --grid: #e7e3d8;
-  background: #fffdf8; color: var(--ink); border-radius: 4px; box-shadow: 0 1px 1px rgba(0, 0, 0, .12), 0 8px 18px rgba(60, 40, 20, .22); }
+  background: #fffdf8; color: var(--ink); border-radius: 2px; box-shadow: 0 1px 0 rgba(58, 44, 30, .16), 3px 4px 0 rgba(58, 44, 30, .14), 0 10px 18px -8px rgba(43, 32, 50, .35); }
 
 /* Takeaway: the chef's menu, with the shop's green awning on top */
-.plaza[data-theme="menu"] { padding-top: 50px; overflow: hidden; background: #fffdf8;
-  box-shadow: inset 0 0 0 8px #fffdf8, inset 0 0 0 9.5px #cdbf9f, 0 12px 32px rgba(40, 30, 20, .12); }
+.plaza[data-theme="menu"] { padding-top: 54px; overflow: hidden; background: #fffdf8;
+  box-shadow: inset 0 0 0 8px #fffdf8, inset 0 0 0 9.5px #cdbf9f, var(--paper-shadow); }
+.plaza[data-theme="menu"].here { box-shadow: inset 0 0 0 8px #fffdf8, inset 0 0 0 9.5px #cdbf9f, var(--paper-shadow-here); }
 .plaza[data-theme="menu"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 20px;
-  background: repeating-linear-gradient(90deg, #2f6b4f 0 30px, #eef1e7 30px 60px); }
+  background: var(--grain), repeating-linear-gradient(90deg, #2f6b4f 0 30px, #eef1e7 30px 60px); }
+.plaza[data-theme="menu"]::after { content: ""; position: absolute; left: 0; right: 0; top: 20px; height: 11px;
+  filter: drop-shadow(0 3px 0 rgba(58, 44, 30, .14));
+  background: radial-gradient(circle at 15px 0, #2f6b4f 14.5px, transparent 15px) 0 0 / 60px 11px repeat-x,
+              radial-gradient(circle at 15px 0, #eef1e7 14.5px, transparent 15px) 30px 0 / 60px 11px repeat-x; }
 .plaza[data-theme="menu"] .kicker { color: #2f6b4f; }
 /* the menu's paper, so hollow dots and label halos match it (same values as the lease cards) */
 .plaza[data-theme="menu"], .fs-frame[data-theme="menu"] { --surface: #fffdf8; --grid: #e7e3d8; }
@@ -397,6 +672,17 @@ body[data-phase="dusk"] #minimap .rail { background: #6c6688; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 [hidden] { display: none !important; }
 .bust-charts { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px 18px; }
+/* a chart drawn for the full-screen overlay must not hold its column open once it is back in the plaza (it redraws
+   at the column's real width), and a chart never spills out of a narrow card */
+.bust-charts > .chart { min-width: 0; }
+.bust-charts svg { max-width: 100%; height: auto; }
+/* Plaza 3's readout lays out the other state's text and the longest one too (hidden, in the same grid cell), so
+   "Remove the ghosts" and the slider don't change its height. The paper box hugs the visible text; the reserved room
+   is plain space below it. */
+.readout.twin { display: grid; padding: 0; background: none; box-shadow: none; }
+.readout.twin > span { grid-area: 1 / 1; align-self: start; padding: 12px 16px; border-radius: 4px; }
+.readout.twin > .ro-now { background: var(--surface-2); box-shadow: inset 0 0 0 1px rgba(58, 44, 30, .06); }
+.readout.twin > .ro-alt { visibility: hidden; }
 @container (max-width: 640px) { .bust-charts { grid-template-columns: 1fr; } }
 details.how { margin-top: 10px; font-size: .9rem; color: var(--ink2); }
 details.how summary { cursor: pointer; font-weight: 650; color: var(--ink); width: max-content; }
@@ -414,12 +700,17 @@ details.how p { margin: 8px 0 0; max-width: 780px; }
 .score { font-weight: 700; color: var(--ink); }
 .round-kicker { font-size: .78rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 750; color: var(--ink2); margin-bottom: 10px; }
 .listings { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.listings > .listing { min-width: 0; }   /* a card's chart (drawn at the last width) never holds its column open after a resize */
 @container (max-width: 600px) { .listings { grid-template-columns: 1fr; } }
 .listing { position: relative; padding: 20px 18px 16px; display: flex; flex-direction: column; transition: transform .3s, opacity .3s; }
 .listing:nth-child(1) { transform: rotate(-.5deg); }
 .listing:nth-child(2) { transform: rotate(.6deg); }
-.listing::before { content: ""; position: absolute; top: 7px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #f0d27a, #b8901f); box-shadow: 0 2px 3px rgba(0, 0, 0, .35); }
+/* masking tape across the top edge, its ends torn */
+.listing::before, .sheet::before { content: ""; position: absolute; top: -9px; left: 50%; width: 74px; height: 20px; margin-left: -37px;
+  background: var(--grain), var(--tape); transform: rotate(-2.5deg); box-shadow: 0 1px 1px rgba(58, 44, 30, .12);
+  clip-path: polygon(0 8%, 6% 0, 12% 10%, 20% 2%, 100% 0, 96% 25%, 100% 50%, 95% 75%, 100% 100%, 8% 100%, 2% 88%, 5% 55%, 0 30%); }
+.listing:nth-child(2)::before { transform: rotate(3deg); }
+.sheet { position: relative; }
 .listing .for-lease { font-family: ui-monospace, "Courier New", monospace; font-weight: 800; letter-spacing: .18em; font-size: .78rem; color: var(--ink2); }
 .listing .addr { font-family: "Fraunces", Georgia, serif; font-size: 1.3rem; font-weight: 700; line-height: 1.2; margin-top: 4px; }
 .listing .city { color: var(--ink2); font-size: .9rem; }
@@ -453,3 +744,15 @@ details.how p { margin: 8px 0 0; max-width: 780px; }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } #sky > div { transition: none; } }
 
 .chart-key { color: var(--muted); font-size: .85rem; margin: 6px 0 0; }
+
+/* the ghost street's storefronts glow at night (street.js .sf-light / .sf-win; walk.js adds .on as the chef comes near).
+   A closed shop's window greys out and its light goes off once its ghosts rise. */
+.street .shop .sf-light { opacity: 0; transition: opacity 1s; }
+body[data-phase="dusk"] .street .shop svg.on .sf-light { opacity: 1; }
+.street .shop .sf-win { fill: #fff4d0; transition: fill .9s; }
+body[data-phase="dusk"] .street .shop svg.on .sf-win { fill: #ffe9a8; }
+body[data-phase] .street .shop svg.closed .sf-light { opacity: 0; }   /* (as specific as the dusk rules, and later) */
+body[data-phase] .street .shop svg.closed .sf-win { fill: #6b675f; }
+/* the ghosts' labels keep a violet halo at night (Cozy Town's review fix) */
+body[data-phase="dusk"] .street .shop svg > g > text { paint-order: stroke; stroke: rgba(35, 29, 58, .8); stroke-width: 3px; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .street .shop .sf-light, .street .shop .sf-win { transition: none; } }
