@@ -6,6 +6,8 @@ const MIN_N = 30;       // hide a point that rests on fewer restaurants than thi
 const MIN_ANY = 60;     // a gap needs at least this many restaurants with a rival before we show it
 const shown = (b) => b && b.rate != null && b.n >= MIN_N;
 const distLabel = (R) => (R >= 1000 ? `${R / 1000} km` : `${R} m`);
+// A share's 95% interval as "75%–79%".
+const pctRange = (d) => `${pct(Math.max(0, d.rate - ci95(d)))}–${pct(Math.min(1, d.rate + ci95(d)))}`;
 const rivalWord = (l) => (l === "3+" ? "3 or more rivals" : `${l} rival${l === "1" ? "" : "s"}`);
 const fmt1 = d3.format(".1f");
 const pts1 = (v) => (v < 0 ? `+${fmt1(-v)}` : fmt1(v));
@@ -34,7 +36,7 @@ function rateFrame(svg, { labels, w, h, domain, xTitle, mr, T, dist, counts = nu
   if (counts) svg.append("g").attr("class", "axis-n").selectAll("text").data(counts).join("text")
     .attr("x", (d, i) => xs[i]).attr("y", h - m.b + 34).attr("text-anchor", "middle")
     .text((d) => (narrow ? comma(d) : `n = ${comma(d)}`));
-  const yt = svg.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Share still open in 2022");
+  const yt = svg.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Restaurants still open in 2022");
   const line = d3.line().defined((d) => d != null).x((d, i) => xs[i]).y((d) => y(d));
   return { m, x, y, xs, line, narrow, w, h, labels, domain, T, dist, xt: xt.node(), yt: yt.node() };
 }
@@ -59,7 +61,7 @@ function drawSeries(g, F, bins, color, { faded = false, what = "" } = {}) {
     s.append("g").selectAll("circle").data(pts).join("circle")
       .attr("cx", (d) => F.xs[d.i]).attr("cy", (d) => F.y(clip(d.rate))).attr("r", 16).attr("fill", "transparent")
       .on("pointermove", (e, d) => showTip(e, `<b>${rivalWord(F.labels[d.i])} within ${F.dist}</b>${what ? `<br><span class="t-sub">${what}</span>` : ""}
-          <br>${pct(d.rate)} still open <span class="t-sub">(±${Math.round(ci95(d) * 100)} pts)</span>
+          <br>${pct(d.rate)} still open <span class="t-sub">(95% interval ${pctRange(d)})</span>
           <br><span class="t-sub">${comma(d.n)} restaurants</span>`))
       .on("pointerleave", hideTip);
   }
@@ -83,7 +85,7 @@ function endLabels(g, F, items) {
   return lg;
 }
 
-// Bracket: survival with no rival vs. with any rival (1, 2 and 3+ pooled).
+// Bracket: survival with no rival vs. with any rival (1, 2 and 3+ pooled), shown as the two shares.
 function drawAnyBracket(g, F, s, color, bx) {
   const T = F.T, y0 = F.y(s.none.rate), y1 = F.y(s.any.rate), last = F.xs[F.xs.length - 1];
   const b = g.append("g");
@@ -95,9 +97,9 @@ function drawAnyBracket(g, F, s, color, bx) {
     .attr("stroke", color).attr("stroke-width", 1.8);
   const mid = (y0 + y1) / 2;
   b.append("text").attr("class", "halo").attr("x", bx + 8).attr("y", mid - 4).attr("font-size", 15)
-    .attr("font-weight", 800).attr("fill", T.ink).text(`−${Math.round(s.drop.d)} points`);
+    .attr("font-weight", 800).attr("fill", T.ink).text(`${pct(s.none.rate)} → ${pct(s.any.rate)}`);
   b.append("text").attr("class", "halo").attr("x", bx + 8).attr("y", mid + 12).attr("font-size", 12)
-    .attr("fill", T.ink2).text(`any rival: ${pct(s.any.rate)}`);
+    .attr("fill", T.ink2).text("no rival → any rival");
   return b;
 }
 
@@ -128,7 +130,8 @@ function GuessPlaza(rivals) {
   guess[0] = naive[0];
   root.querySelector(".first-pt").textContent = pct(naive[0]);
   let revealed = false, touched = false, how = false, howHTML = "", F, layers;
-  const guessDrop = () => Math.round(100 * (guess[0] - d3.sum(guess.slice(1), (v, i) => v * weights[i]) / d3.sum(weights)));
+  const guessAny = () => d3.sum(guess.slice(1), (v, i) => v * weights[i]) / d3.sum(weights);   // your "any rival" share
+  const guessDrop = () => Math.round(100 * (guess[0] - guessAny()));
 
   function render(animate = false) {
     const T = themeOf(box);
@@ -275,12 +278,13 @@ function GuessPlaza(rivals) {
     render(true);
     const yours = guessDrop(), real = Math.round(S.drop.d);
     const verdict = Math.abs(yours - real) < 4 ? "Sharp instinct." : yours < real ? "Worse than you feared." : "Not as bad as you feared.";
-    readout.html(`You drew rivals costing about <b>${yours} points</b> of survival. In the raw count, restaurants with any
-      rival within 200 m survived <b>${real} points</b> less often: ${pct(S.none.rate)} vs. ${pct(S.any.rate)}. ${verdict}
+    readout.html(`You guessed about <b>${pct(guessAny())}</b> of restaurants with a rival nearby would still be open. In the
+      raw count it was <b>${pct(S.any.rate)}</b>, vs. ${pct(S.none.rate)} with no rival within 200 m. ${verdict}
       <span class="soft">So far the common wisdom holds: rivals look deadly. But hold on to one word from the x-axis:
       <mark>listed</mark>. Keep walking.</span>`);
     Story.guess = guess.slice();
     Story.guessDrop = yours;
+    Story.guessAny = guessAny();
     Story.revealed = true;
     Story.emit("guess");
   });
@@ -289,7 +293,7 @@ function GuessPlaza(rivals) {
     revealed = touched = false;
     readout.html("");
     render();
-    Story.guess = Story.guessDrop = null; Story.revealed = false;
+    Story.guess = Story.guessDrop = Story.guessAny = null; Story.revealed = false;
     Story.emit("guess");
   });
 
@@ -310,7 +314,7 @@ function BustPlaza(rivals) {
   const svgM = d3.select(mainBox).append("svg").attr("role", "img")
     .attr("aria-label", "Survival by number of nearby rivals, counting every listing or only rivals that were open");
   const svgS = d3.select(sideBox).append("svg").attr("role", "img")
-    .attr("aria-label", "Survival lost with any rival nearby, at six distances");
+    .attr("aria-label", "Share still open with no rival and with any rival nearby, at six distances");
   const toggle = root.querySelector(".toggle");
   const slider = root.querySelector(".dist input"), distOut = root.querySelector(".dist-val");
   const segAll = root.querySelector('[data-scope="all"]'), segMine = root.querySelector('[data-scope="mine"]');
@@ -385,62 +389,65 @@ function BustPlaza(rivals) {
     });
   }
 
-  // Right-hand chart: the gap between "no rival" and "any rival" at every distance. Click a distance to pick it.
+  // Right-hand chart: at every distance, the share still open with no rival (hollow dot) and with any rival (filled dot).
+  // The line between them is the gap. Click a distance to pick it.
   function renderSide() {
     const T = themeOf(sideBox), { ws: w, h } = sizes(), all = data();
-    const m = { t: 34, r: 12, b: 54, l: 40 };
+    const m = { t: 34, r: 12, b: 68, l: 40 };
     svgS.selectAll("*").remove();
     svgS.attr("viewBox", [0, 0, w, h]).attr("width", w).attr("height", h);
     const x = d3.scalePoint(LABELS, [m.l, w - m.r]).padding(0.45), step = x.step();
-    const dom = scope === "all" ? [-4, 28] : [-15, 45];
-    const y = d3.scaleLinear(dom, [h - m.b, m.t]);
-    const clip = (v) => Math.max(dom[0], Math.min(dom[1], v));
+    const ok = (s) => s.any.n >= MIN_ANY;
+    const vals = ["naive", "matched"].flatMap((k) => RADII.flatMap((R0) => {
+      const s = all[String(R0)][k];
+      return ok(s) ? [s.none.rate, s.any.rate] : [s.none.rate];
+    }));                                                          // both counts, so the scale holds still when ghosts go
+    const y = d3.scaleLinear([Math.floor((d3.min(vals) - 0.02) * 20) / 20, Math.ceil((d3.max(vals) + 0.02) * 20) / 20], [h - m.b, m.t]);
     svgS.append("rect").attr("x", x(LABELS[ri]) - step / 2).attr("y", m.t - 8).attr("width", step)
       .attr("height", h - m.b - m.t + 8).attr("rx", 8).attr("fill", T.ink).attr("opacity", 0.07);
     svgS.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`)
       .call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(""));
-    svgS.append("line").attr("x1", m.l).attr("x2", w - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", T.axis).attr("stroke-width", 1.5);
     svgS.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(5).tickSize(0).tickPadding(8)).call((g) => g.select(".domain").remove());
+      .call(d3.axisLeft(y).ticks(5).tickFormat(pct).tickSize(0).tickPadding(8)).call((g) => g.select(".domain").remove());
     svgS.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`)
       .call(d3.axisBottom(x).tickSize(0).tickPadding(10)).call((g) => g.select(".domain").remove())
       .call((g) => g.selectAll("text").attr("font-weight", (d, i) => (i === ri ? 750 : 400)));
-    svgS.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Survival lost with any rival (points)");
-    svgS.append("text").attr("class", "axis-title").attr("x", (m.l + w - m.r) / 2).attr("y", h - 12)
+    svgS.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Still open: ○ no rival  ● any rival");
+    svgS.append("text").attr("class", "axis-title").attr("x", (m.l + w - m.r) / 2).attr("y", h - 10)
       .attr("text-anchor", "middle").text("How far counts as nearby");
-    const series = [{ key: "naive", color: C.orange, name: "Every listing" }];
-    if (busted) series.push({ key: "matched", color: C.blue, name: "Open in 2016" });
-    const here = [];
-    series.forEach(({ key, color }) => {
-      const pts = RADII.map((R0, i) => {
+    const series = [{ key: "naive", color: C.orange }];
+    if (busted) series.push({ key: "matched", color: C.blue });
+    series.forEach(({ key, color }, si) => {
+      const dx = busted ? (si ? 6 : -6) : 0;                    // side by side once both counts are showing
+      const g = svgS.append("g").attr("opacity", busted && !si ? 0.35 : 1);
+      RADII.forEach((R0, i) => {
         const s = all[String(R0)][key];
-        return s.drop && s.any.n >= MIN_ANY ? { i, ...s.drop } : null;
+        if (!ok(s)) return;
+        const cx = x(LABELS[i]) + dx, y0 = y(s.none.rate), y1 = y(s.any.rate), big = i === ri, rh = big ? 5.5 : 4.5;
+        const dir = Math.sign(y1 - y0) || 1;                    // start the line at the ring's edge: the ring stays hollow
+        if (Math.abs(y1 - y0) > rh) g.append("line").attr("x1", cx).attr("x2", cx).attr("y1", y0 + dir * rh).attr("y2", y1)
+          .attr("stroke", color).attr("stroke-width", 2.5);
+        g.append("circle").attr("cx", cx).attr("cy", y0).attr("r", rh).attr("fill", "none")
+          .attr("stroke", color).attr("stroke-width", 2);
+        g.append("circle").attr("cx", cx).attr("cy", y1).attr("r", big ? 6 : 4.5).attr("fill", color)
+          .attr("stroke", T.surface).attr("stroke-width", 2);
       });
-      const g = svgS.append("g");
-      g.append("path").attr("d", d3.line().defined((d) => d).x((d) => x(LABELS[d.i])).y((d) => y(clip(d.d)))(pts))
-        .attr("fill", "none").attr("stroke", color).attr("stroke-width", 2).attr("opacity", 0.55);
-      const ok = pts.filter((d) => d);
-      g.selectAll("line.ci").data(ok).join("line").attr("x1", (d) => x(LABELS[d.i])).attr("x2", (d) => x(LABELS[d.i]))
-        .attr("y1", (d) => y(clip(d.lo))).attr("y2", (d) => y(clip(d.hi))).attr("stroke", color).attr("stroke-width", 3)
-        .attr("stroke-linecap", "round").attr("opacity", 0.45);
-      g.selectAll("circle").data(ok).join("circle").attr("cx", (d) => x(LABELS[d.i])).attr("cy", (d) => y(clip(d.d)))
-        .attr("r", (d) => (d.i === ri ? 6 : 4.5)).attr("fill", color).attr("stroke", T.surface).attr("stroke-width", 2);
-      if (pts[ri]) here.push({ v: pts[ri].d, y: y(clip(pts[ri].d)), color });
     });
-    // value labels at the chosen distance, nudged apart
-    here.sort((a, b) => a.y - b.y);
-    for (let i = 1; i < here.length; i++) here[i].y = Math.max(here[i].y, here[i - 1].y + 16);
-    const right = ri < RADII.length - 2;
-    here.forEach((d) => svgS.append("text").attr("class", "halo").attr("x", x(LABELS[ri]) + (right ? 11 : -11)).attr("y", d.y + 4)
-      .attr("text-anchor", right ? "start" : "end").attr("font-size", 13).attr("font-weight", 800).attr("fill", T.ink)
-      .text(`${pts1(d.v)}`));
+    // the chosen distance's two shares, under its label
+    const act = all[String(R())][busted ? "matched" : "naive"];
+    if (ok(act)) {
+      const t = svgS.append("text").attr("y", h - m.b + 34).attr("text-anchor", "middle")
+        .attr("font-size", 13).attr("font-weight", 800).attr("fill", T.ink).text(`${pct(act.none.rate)} → ${pct(act.any.rate)}`);
+      const half = t.node().getComputedTextLength() / 2 || 36;
+      t.attr("x", Math.max(m.l + half - 30, Math.min(w - m.r - half, x(LABELS[ri]))));
+    }
     // click or hover anywhere in a distance's column
     LABELS.forEach((l, i) => svgS.append("rect").attr("x", x(l) - step / 2).attr("y", m.t - 8).attr("width", step)
       .attr("height", h - m.t + 8).attr("fill", "transparent").style("cursor", "pointer")
       .on("click", () => setDist(i))
       .on("pointermove", (e) => {
         const s = all[String(RADII[i])];
-        const row = (k, name) => (s[k].any.n >= MIN_ANY ? `${name}: ${pts1(s[k].drop.d)} pts <span class="t-sub">(${fmt1(s[k].drop.lo)} to ${fmt1(s[k].drop.hi)})</span>`
+        const row = (k, name) => (ok(s[k]) ? `${name}: ${pct(s[k].none.rate)} with no rival → <b>${pct(s[k].any.rate)}</b> with any rival`
           : `${name}: <span class="t-sub">too few to measure</span>`);
         showTip(e, `<b>Rivals within ${l}</b><br>${row("naive", "Every listing")}${busted ? "<br>" + row("matched", "Open in 2016") : ""}
           <br><span class="t-sub">${comma(s.matched.any.n)} restaurants had an open rival · click to pick</span>`);
@@ -459,16 +466,16 @@ function BustPlaza(rivals) {
     if (active.any.n < MIN_ANY) {
       html = `Only ${active.any.n} ${w} had a rival ${busted ? "open " : ""}within ${d}. That's too few to measure. Try a wider distance.`;
     } else if (!busted) {
-      html = `Counting every listing within ${d}, ${w} with any rival survived <b>${Math.round(nv.drop.d)} points</b> less often
-        (${pct(nv.none.rate)} vs. ${pct(nv.any.rate)}). Now press <b>Remove the ghosts</b>.`;
+      html = `Counting every listing within ${d}, <b>${pct(nv.any.rate)}</b> of ${w} with any rival were still open, vs.
+        <b>${pct(nv.none.rate)}</b> with none. Now press <b>Remove the ghosts</b>.`;
     } else {
       const ghosts = S.ghostShare != null ? `${Math.round(S.ghostShare * 100)}% of the "rivals" in the raw count were ghosts. ` : "";
-      const zero = mt.drop.lo <= 0 ? " That's close enough to zero that there may be no effect at all." : "";
+      const zero = mt.drop.lo <= 0 ? " Those are close enough that there may be no difference at all." : "";
       const hint = scope === "all" ? "Slide the distance: closer rivals look worse, but the gap shrinks at every distance once the ghosts are gone."
         : "One cuisine means fewer restaurants and wider intervals, so don't read much into small differences.";
-      html = `${ghosts}Counting only rivals open on Jan 1, 2016, the gap falls from ${Math.round(nv.drop.d)} to
-        <b>${fmt1(mt.drop.d)} points</b> <span class="soft">(95% interval ${fmt1(mt.drop.lo)} to ${fmt1(mt.drop.hi)})</span>.${zero}
-        <span class="soft">${hint}</span>`;
+      html = `${ghosts}Counting only rivals open on Jan 1, 2016, <b>${pct(mt.any.rate)}</b> of ${w} with a rival were still
+        open, vs. <b>${pct(mt.none.rate)}</b> with none <span class="soft">(with ghosts: ${pct(nv.any.rate)} vs.
+        ${pct(nv.none.rate)})</span>.${zero} <span class="soft">${hint}</span>`;
     }
     readout.html(html);
     const og = S.onlyGhosts;
@@ -476,10 +483,10 @@ function BustPlaza(rivals) {
       open on Jan 1, 2016, judging by their first and last Yelp reviews. Both lines use these same restaurants.</p>
       <p><b>Ghost.</b> A same-cuisine listing nearby that wasn't open on Jan 1, 2016: it had already closed, or hadn't opened
       yet. Rivals that opened later and did compete get left out too, so the blue line can miss some real competition.</p>
-      ${og.n ? `<p><b>Why the 0-rival point moves.</b> Removing ghosts moves ${comma(og.n)} ${w} whose only nearby "rivals" were
-      ghosts into the no-rival group (at ${d}). Only ${pct(og.rate)} of them survived, which pulls that point down.</p>` : ""}
-      <p><b>Intervals.</b> 95% intervals for each share and for each gap. Points resting on fewer than ${MIN_N} restaurants are
-      hidden, and a gap needs at least ${MIN_ANY} restaurants with a rival.</p>`;
+      ${og.n ? `<p><b>Why the 0-rival dot moves.</b> Removing ghosts moves ${comma(og.n)} ${w} whose only nearby "rivals" were
+      ghosts into the no-rival group (at ${d}). Only ${pct(og.rate)} of them survived, which pulls that dot down.</p>` : ""}
+      <p><b>Intervals.</b> Every share has a 95% interval: hover a dot to see it. Shares resting on fewer than ${MIN_N}
+      restaurants are hidden, and a comparison needs at least ${MIN_ANY} restaurants with a rival.</p>`;
   }
 
   function renderAll(animate = false) { renderMain(animate); renderSide(); updateText(); }

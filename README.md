@@ -69,12 +69,12 @@ and comments in a speech bubble. Your choices (cuisine, guess, storefront) follo
 | Stop | Story beat | What you do | What it shows |
 |---|---|---|---|
 | **Trailhead** | The hook | Pick what the chef is cooking (8 cuisines) | The question: would you open next to a rival? Your cuisine follows you: on the chef's sign, as a view in Plaza 3, in the Plaza 4 storefronts and as a row at the end |
-| **Plaza 1** · whiteboard | **And…** everyone says rivals hurt | Draw how survival changes with 1, 2 and 3+ rivals (the 0-rival point is given), then reveal the data | The raw count agrees with you: a 13-point gap |
+| **Plaza 1** · whiteboard | **And…** everyone says rivals hurt | Draw how survival changes with 1, 2 and 3+ rivals (the 0-rival point is given), then reveal the data | The raw count agrees with you: 77% still open with no rival vs. 64% with one. *How to read this* labels every mark and channel |
 | **Ghost street** | The turn | Scroll past four real storefronts; hover a ghost | Earlier restaurants rise out of each door as ghosts, using the four storefronts with the longest histories in the data |
 | **Plaza 2** · awning | **But…** what's a ghost? | Step through a 3-part example | Three pho shops at one address, never open at the same time, still count as each other's "rivals" (an illustrative example) |
-| **Plaza 3** · clipboard | **Therefore…** count only real rivals | Press *Remove the ghosts*, slide "nearby" from 50 m to 1.6 km, switch between all cuisines and yours | The same restaurants counted two ways; the gap drops from 13 to about 4 points and shrinks at every distance. *How we counted* explains the method |
+| **Plaza 3** · clipboard | **Therefore…** count only real rivals | Press *Remove the ghosts*, slide "nearby" from 50 m to 1.6 km, switch between all cuisines and yours | The same restaurants counted two ways; without ghosts it's 73% vs. 69% (instead of 77% vs. 64%), and the gap shrinks at every distance. *How we counted* explains the method |
 | **Plaza 4** · cork board | So what does matter? | Play 4 rounds of *Which storefront would you lease?*, then pick the chef's own address | Real storefronts, each listing the restaurants that already failed there. In each pair one is still open and one closed; the scorecard shows the real rates (62% → 50% → 44%) |
-| **End** · menu | The takeaway | Review everything; watch the video | Your guess, the raw gap, the real gap and the storefront gaps side by side. The chef opens their shop at the address you picked |
+| **End** · menu | The takeaway | Review everything; watch the video | Your guess, the raw count, the real count and the storefront history side by side, each as the share still open (hollow dot: no rival or a fresh address; filled dot: a rival or earlier failures). The chef opens their shop at the address you picked |
 
 ## How the page is built
 
@@ -103,10 +103,12 @@ screen** button that keeps your progress (your drawn line, your game) and closes
 
 ### Visual encoding
 - **One color code everywhere:** blue = open / survived / real rivals; orange = closed / ghosts / every listing counted.
-  Storefront-history bars in the summary use a neutral brown, since they aren't an open-vs-closed comparison.
-- **Uncertainty is always shown:** 95% intervals on every share and every gap. A point resting on fewer than 30
-  restaurants is hidden, and a gap needs at least 60 restaurants with a rival.
-- Lines are labeled directly where possible; hovering any point, bar or column gives the exact numbers.
+  Storefront-history rows in the summary use a neutral brown, since they aren't an open-vs-closed comparison.
+- **Uncertainty is always shown:** 95% intervals on every share, on the chart or on hover. A share resting on fewer
+  than 30 restaurants is hidden, and a comparison needs at least 60 restaurants with a rival.
+- **Percentages, not "points":** the page always shows the two shares being compared (77% → 64%) instead of a gap in
+  percentage points. The gaps and their intervals are in the findings table above.
+- Lines are labeled directly where possible; hovering any dot, row or column gives the exact numbers.
 
 ### Accessibility and devices
 - Charts draw at real pixel size and adapt their labels on narrow screens; tested at laptop sizes and on a 375 px phone.

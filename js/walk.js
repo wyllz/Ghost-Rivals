@@ -27,7 +27,7 @@ const Walk = (() => {
     "p-guess": () => (Story.revealed ? `Ouch. Rivals really do look deadly…` : `Everyone says never open next to a rival. How bad can it be?`),
     street: () => `Wait… a lot of these places closed years ago.`,
     "p-ghost": () => `So restaurants that were never open at the same time still counted as rivals?`,
-    "p-bust": () => (Story.busted ? `Only about ${Story.realDrop} points, not ${Story.rawDrop}. Ghosts were padding the count!` : `Let's count only rivals that were actually open.`),
+    "p-bust": () => (Story.busted ? `Real rivals: ${pct(Story.real.any)} still open vs. ${pct(Story.real.none)} with none. Ghosts padded the count!` : `Let's count only rivals that were actually open.`),
     "p-lease": () => (Story.shop ? (Story.shop.past ? `A storefront with a past… I hope I know what I'm doing.` : `A fresh storefront. Let's go open!`)
       : `Then what should I worry about? Let me look at some leases.`),
     "p-end": () => (Story.shop ? `My own ${Story.cuisine ? Story.cuisine.noun : "restaurant"}, at ${Story.shop.addr}. We're open!`
@@ -402,7 +402,7 @@ const Walk = (() => {
     const tw = walker.label.node().getComputedTextLength();
     walker.board.attr("x", -(tw / 2 + 7)).attr("width", tw + 14);
     const bits = [];
-    if (Story.guessDrop != null) bits.push(`guess −${Story.guessDrop}`);
+    if (Story.guessAny != null) bits.push(`guess ${pct(Story.guessAny)}`);
     if (Story.lease) bits.push(`leases ${Story.lease.score}/${Story.lease.total}`);
     walker.tag.text(bits.join(" · "));
   }

@@ -10,8 +10,8 @@
     return;
   }
   const at200 = walk.rivals.all["200"];
-  Story.rawDrop = Math.round(at200.naive.drop.d);
-  Story.realDrop = Math.round(at200.matched.drop.d);
+  Story.raw = { none: at200.naive.none.rate, any: at200.naive.any.rate };        // still open: no rival vs. any listed
+  Story.real = { none: at200.matched.none.rate, any: at200.matched.any.rate };   // ... vs. a rival open in 2016
 
   const chips = d3.select(".chips").selectAll("button").data(CUISINES).join("button")
     .attr("class", "chip").attr("aria-pressed", "false").text((d) => d.label)

@@ -73,8 +73,8 @@ numbered badges appear on the chart with a key underneath.
 > whether it was still open in 2022.
 >
 > Two channels. The x position is how many same-cuisine restaurants were *listed* within 200 meters: zero, one, two,
-> or three or more. The y position is the share of each group still open. The axis starts at 40%, so we always quote
-> the gap in points.
+> or three or more. The y position is the share of each group still open. The axis starts at 40%, not zero, so we'll
+> always read you the actual percentages.
 >
 > The marks: each dot is one group, and the n under each label is its size, from about 8,000 restaurants with no
 > rival to about a thousand with two.
@@ -87,14 +87,14 @@ numbered badges appear on the chart with a key underneath.
 > *[Click **Show me the data**. The orange line draws in and the key grows to seven items.]*
 >
 > "The orange line is the real data. The faint bars are 95% intervals. They're short because the groups are big.
-> Color separates the data, in orange, from our guess, in black. And the bracket sums it up: 77% with no rival, 64%
-> with any rival. A 13-point gap.
+> Color separates the data, in orange, from our guess, in black. And the bracket sums it up: survival drops from 77%
+> with no rival to 64% with any rival.
 >
 > So the takeaway: the common wisdom holds. Rivals look deadly. That's the 'And' in our And, But, Therefore story.
 > But hold on to one word, highlighted on the x-axis: *listed*." *[Point at the yellow highlight.]* "William?"
 
 **Check that you named:** two channels (x position, y position) plus color, four marks (dot, line, faint bar,
-bracket), the 40% axis, the 13-point takeaway, and the link to the story ("listed"). That's the Excellent column.
+bracket), the 40% axis, the 77% → 64% takeaway, and the link to the story ("listed"). That's the Excellent column.
 
 ### 3:05 – 4:15 · The twist and the takeaway (William)
 
@@ -108,14 +108,14 @@ years.
 > address. They were never open together, yet the raw count calls them rivals.
 >
 > 'Therefore': at Plaza 3 we count only rivals open on January 1st, 2016." *[Click **Remove the ghosts**.]* "44% of
-> the 'rivals' were ghosts. Without them, the gap falls from 13 points to about 4," *[drag the distance slider to
-> 50 m, then back to 200 m]* "and it shrinks at every distance.
+> the 'rivals' were ghosts. Without them, it's 69% with a rival versus 73% without,"
+> *[drag the distance slider to 50 m, then back to 200 m]* "and the gap shrinks at every distance.
 >
 > So what does matter? At Plaza 4 you pick between real storefronts, each showing who already failed there. You'll
 > play it soon." *[Click the last dot on the minimap to jump to the end.]*
 >
-> "Our answer: a real rival nearby goes with about 4 points lower survival. A restaurant that already failed at your
-> address: about 12. Pick the address, not the neighbors."
+> "Our answer: with a real rival nearby, 69% survived, versus 73% without. At an address where a restaurant already
+> failed, 50% survived, versus 62% at a fresh one. That's the longer line. Pick the address, not the neighbors."
 
 ### 4:15 – 4:30 · Invite the audience (Chu)
 
@@ -152,7 +152,7 @@ Know the answer in your own words; don't memorize these.
 | **How do you know when a restaurant was open?** | Yelp only says whether a place is open today. We used each restaurant's first and last review dates as its open window, and counted a rival only if that window covered Jan 1, 2016. That matching was the hardest part. |
 | **Why does 3+ rivals survive better than 2?** (63% vs. 59% in the raw count) | Busy restaurant blocks also bring more customers. The intervals for those two groups overlap, so we don't read much into it. |
 | **Why does the blue line start lower than the orange one?** | When ghosts are removed, 1,538 restaurants whose only nearby "rivals" were ghosts move into the no-rival group, and only 53% of them survived. Being surrounded by closed restaurants is its own warning sign. |
-| **Why 200 meters?** | About two city blocks. The slider on Plaza 3 shows the rest: about 8 points at 50 m, shrinking to about 1.5 at 1.6 km, which isn't significant. |
+| **Why 200 meters?** | About two city blocks. The slider on Plaza 3 shows the rest: within 50 m it's 64% with a rival vs. 72% without; at 1.6 km it's 71% vs. 73%, close enough that there may be no difference at all. |
 | **What counts as a rival? Why only independents?** | A rival has the same main cuisine. Independent means fewer than 5 locations in the data. Chains survive for other reasons, like corporate money, so we left them out. |
 | **Is Yelp representative?** | Only partly. The open dataset covers a set of cities Yelp chose, and only restaurants that got reviews. |
 | **Is the lease game rigged?** | Every storefront is real. We pair one that's still open with one that closed so each round has an answer. Picking the address with fewer past failures wins about 57–68% of the time: a real edge, not a sure thing. |
@@ -177,8 +177,9 @@ Practice until these are all you need, then leave them behind.
   Yelp (where, what, open?, review dates) → 3,700 closed, location can't be undone → a data trap → pizza → "Samuel?"
 - **Samuel:** whiteboard → 2016 → 2022, independents → *How to read this* → x position = rivals *listed* within 200 m
   → y position = share still open, axis starts at 40% → dots and n → first dot 77% → crowd guess, draw → *Show me
-  the data* → orange line, faint bars, color, bracket → 77 vs. 64 = 13 points → "And" → the word *listed* →
+  the data* → orange line, faint bars, color, bracket → 77% → 64% → "And" → the word *listed* →
   "William?"
 - **William:** sunset, ghosts = closed but still listed → pho shops at one address ("But") → *Remove the ghosts*:
-  44% ghosts, 13 → 4, slider ("Therefore") → Plaza 4, play it soon → end: 4 vs. 12, pick the address
+  44% ghosts, now 73% → 69%, slider ("Therefore") → Plaza 4, play it soon → end: 73% → 69% vs. 62% → 50%, pick the
+  address
 - **Chu:** your turn → link in the address bar → beat 62% or draw a guess → questions

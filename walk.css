@@ -382,6 +382,8 @@ body[data-phase="dusk"] #minimap .rail { background: #6c6688; }
 .plaza[data-theme="menu"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 20px;
   background: repeating-linear-gradient(90deg, #2f6b4f 0 30px, #eef1e7 30px 60px); }
 .plaza[data-theme="menu"] .kicker { color: #2f6b4f; }
+/* the menu's paper, so hollow dots and label halos match it (same values as the lease cards) */
+.plaza[data-theme="menu"], .fs-frame[data-theme="menu"] { --surface: #fffdf8; --grid: #e7e3d8; }
 
 /* ---------- Plaza 3 controls ---------- */
 .stage { container-type: inline-size; }

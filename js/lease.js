@@ -228,8 +228,8 @@ function LeasePlaza(lease) {
     const chartBox = sheet.append("div").attr("class", "chart").node();
     const [r0, r1, r2] = lease.rates;
     sheet.append("div").attr("class", "readout").html(`Each restaurant that already failed at an address goes with lower
-      odds for the next one: <b>${pct(r0.rate)}</b> → <b>${pct(r1.rate)}</b> → <b>${pct(r2.rate)}</b>. One failure is a gap of
-      about <b>${Math.round(r1.drop.d)} points</b>, bigger than a real rival nearby (about ${Story.realDrop}).`);
+      odds for the next one: <b>${pct(r0.rate)}</b> → <b>${pct(r1.rate)}</b> → <b>${pct(r2.rate)}</b> still open. Even one
+      failure is a much bigger drop than a real rival nearby (${pct(Story.real.none)} → ${pct(Story.real.any)}).`);
     sheet.append("div").attr("class", "controls").append("button").attr("class", "btn secondary").text("Play again")
       .on("click", () => { newGame(); Walk.refit(root); });
     const room = roundH - body.offsetHeight;                     // fill the room the rounds took, within limits

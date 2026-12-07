@@ -29,7 +29,8 @@ const CUISINES = [
 const Story = {
   cuisine: null,        // one of CUISINES
   guess: null,          // the reader's drawn line (rates for 0, 1, 2, 3+ rivals) once revealed
-  guessDrop: null,      // survival the reader thinks any rival costs, in points
+  guessDrop: null,      // how much lower the reader drew "any rival" than "no rival", in percentage points
+  guessAny: null,       // the share of restaurants with a rival nearby the reader thinks survived
   revealed: false,      // Plaza 1 data shown
   busted: false,        // Plaza 3 ghosts removed
   lease: null,          // { score, total, safer }
